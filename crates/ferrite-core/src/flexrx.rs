@@ -22,7 +22,7 @@ pub struct FlexMessage {
     pub capcode: u32,
     pub baud: u16,
     pub len: u16,
-    pub text: [u8; 256],
+    pub text: [u8; 64],
 }
 
 pub struct FlexRx {
@@ -128,7 +128,7 @@ let capcode = decode_short_address(block[2]);
 
     let alpha = decode_alpha_words(block);
 
-let mut text = [0u8; 256];
+let mut text = [0u8; 64];
 
 let copy_len = alpha.len.min(255);
 
