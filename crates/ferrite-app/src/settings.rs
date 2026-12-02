@@ -125,6 +125,14 @@ pub const KISS_PORTS: [&str; 3] = ["Off", "Cable", "Bluetooth"];
 /// for an app, on 0 5 8's port).
 /// 0 4 2 5 (DEC-23): the speeds the chip's modem receives.
 pub const PAGER_SPEEDS: [&str; 3] = ["512", "1200", "2400"];
+pub const FLEX_RATES: [&str; 5] =
+    ["Off", "Auto", "1600", "3200", "6400"];
+
+pub const FLEX_FILTERS: [&str; 3] =
+    ["Off", "Addressed only", "All"];
+
+pub const FLEX_ALERTS: [&str; 3] =
+    ["Off", "Popup", "Popup+Beep"];
 /// 0 4 2 6 (local build): the pages' life, and its minutes (0: kept until the log's ring turns).
 pub const PAGE_TTLS: [&str; 5] = ["Off", "1 min", "5 min", "15 min", "30 min"];
 pub const PAGE_TTL_MIN: [u32; 5] = [0, 1, 5, 15, 30];
