@@ -193,6 +193,11 @@ pub struct Settings {
     pub pocsag_on: bool,
     pub pocsag_freq: Freq10,
     pub pocsag_cap: u32,
+    pub flex_on: bool,
+    pub flex_rate: u8,
+    pub flex_filter: u8,
+    pub flex_alert: u8,
+    pub flex_log: bool,
     /// 0 4 2 5 (DEC-23): the pager speed, an index into [`PAGER_SPEEDS`] (1200, DAPNET's, or 2400).
     pub pocsag_fast: u8,
     /// 0 4 4 (DEC-7): a toast for each decoder hit (pages and the other decoders); off, they only go to the
@@ -564,6 +569,11 @@ impl Settings {
         pocsag_on: false,
         pocsag_freq: 43_998_750,
         pocsag_cap: 0,
+        flex_on: false,
+        flex_rate: 0,
+        flex_filter: 0,
+        flex_alert: 1,
+        flex_log: true,
         pocsag_fast: 0,
         popups: true,
         key_beep: true,
