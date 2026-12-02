@@ -510,6 +510,7 @@ impl Radio {
     }
 
     pub(super) fn refuse(&mut self, slot: u8, why: Refusal) {
+        log(b"tx refused ", why as u32);
         let refusals = self.live.tx.refusals.wrapping_add(1); // TX-50
         // TX-24.2: refused because a transmission is under way: that one carries on, still keyed (reporting it
         // unkeyed stopped an SSTV picture when an APRS frame or a PTT came due during it)
