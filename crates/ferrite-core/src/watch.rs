@@ -1579,7 +1579,7 @@ mod sim {
         const PMR1: Freq10 = mhz(446) + 625;
         const PMR6: Freq10 = mhz(446) + 6_875;
         const PMR12: Freq10 = mhz(446) + 14_375;
-        let c = Cfg { set: 0b111, active: 0, freq: [PMR1, PMR6, PMR12], muted: 0, off: 0, held: 0, prio: 0, aprs: 0, scan: 0, first: false, swap: 0 };
+        let c = Cfg { set: 0b111, active: 0, freq: [PMR1, PMR6, PMR12], muted: 0, off: 0, held: 0, prio: 0, aprs: 0, scan: 0, first: false, keep_first: false, swap: 0 };
         let a = Carrier { freq: PMR1, start: 0, end: 3_000 };
         for (s, f) in [(1u8, PMR6), (2, PMR12)] {
             let st = run(&c, &[a, Carrier { freq: f, start: 3_100, end: 6_000 }], settle(0b111), 7_000);
