@@ -118,7 +118,11 @@ impl Decode {
         }
 
         while let Ok(f) = FLEX_RX.try_receive() {
-            let e = ferrite_app::flex::flex_hit(f.capcode, f.baud, &f.text[..f.len as usize]);
+            let e = app.flex_hit(
+    f.capcode,
+    f.baud,
+    &f.text[..f.len as usize],
+);
 
             store.log(&e);
         }
