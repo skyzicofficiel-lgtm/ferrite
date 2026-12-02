@@ -25,7 +25,11 @@ fn power_on_text() {
     t.open(Dest::Sub(7, 3));
     t.tap(Key::Digit(2));
     t.tap(Key::Menu);
-    assert!(matches!(t.screen(), Screen::Text(x) if x.to == crate::screens::text::TextFor::PowerOn), "{}", t.name());
+    assert!(
+        matches!(t.screen(), Screen::Text(x) if x.to == crate::screens::text::TextFor::PowerOn),
+        "{}",
+        t.name()
+    );
     assert_eq!(t.app.text.as_bytes(), b"HELLO");
 }
 
@@ -40,7 +44,16 @@ fn rows_with_state() {
     t.open(Dest::Group(4));
     t.shows("3 new");
     assert_eq!(t.screen().mockup(), Some("MenuGroup.png"));
-    assert_eq!(Screen::Group(Group { g: 4, sub: 2, row: 0 }).mockup(), None, "a third-level list has none");
+    assert_eq!(
+        Screen::Group(Group {
+            g: 4,
+            sub: 2,
+            row: 0
+        })
+        .mockup(),
+        None,
+        "a third-level list has none"
+    );
 }
 
 /// CAL-5, CAL-6: the calibration state's names.
@@ -73,18 +86,29 @@ fn dry_tx_not_from_the_link() {
 /// shows, and as its value with another row picked.
 #[test]
 fn dry_tx_reasons_fit() {
-    for (built, remote, why) in [(false, false, "not in this build"), (true, true, "on the radio only")] {
+    for (built, remote, why) in [
+        (false, false, "not in this build"),
+        (true, true, "on the radio only"),
+    ] {
         let mut t = T::ready();
         t.dev.tx_built = built; // the app's copy follows the device's each tick
         t.app.radio.tx_built = built;
         t.app.remote_in = remote;
-        t.app.screen = Screen::Group(Group { g: 8, sub: 8, row: 4 });
+        t.app.screen = Screen::Group(Group {
+            g: 8,
+            sub: 8,
+            row: 4,
+        });
         t.draw();
         t.shows(why);
         t.knob(1);
         assert!(t.toast().ends_with(why), "{}", t.toast());
         t.draw();
-        t.app.screen = Screen::Group(Group { g: 8, sub: 8, row: 0 }); // another row picked: the reason as 5's value
+        t.app.screen = Screen::Group(Group {
+            g: 8,
+            sub: 8,
+            row: 0,
+        }); // another row picked: the reason as 5's value
         t.draw();
         t.shows(why);
     }

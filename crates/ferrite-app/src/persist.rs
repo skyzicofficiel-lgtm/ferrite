@@ -136,8 +136,26 @@ macro_rules! persist {
 }
 
 persist!(crate::data::Pos { lat, lon });
-persist!(XbCfg { side1, side2, power, timeout_10s, hang_ds, flags });
-persist!(HfMem { freq, mode, step, bw, agc, lna, bfo, recent, bands, band_bfo });
+persist!(XbCfg {
+    side1,
+    side2,
+    power,
+    timeout_10s,
+    hang_ds,
+    flags
+});
+persist!(HfMem {
+    freq,
+    mode,
+    step,
+    bw,
+    agc,
+    lna,
+    bfo,
+    recent,
+    bands,
+    band_bfo
+});
 /// A slot's settings. Split rides in the reverse byte (bit 0 reverse, bit 1 split) so the record keeps its
 /// length and older records (0 or 1 there) read as not split.
 impl Persist for SlotCfg {
@@ -260,7 +278,8 @@ impl App {
         }
         self.c_settled();
         self.send_radio_settings();
-        self.out.push(RadioCmd::BatterySave(crate::level(self.bsave)));
+        self.out
+            .push(RadioCmd::BatterySave(crate::level(self.bsave)));
     }
 }
 
@@ -373,7 +392,11 @@ mod tests {
     /// with Tracker off and the port Bluetooth, so no radio starts beaconing on its own after the update.
     #[test]
     fn tracker_and_kiss_port_round_trip() {
-        let a = Settings { tracker: true, kiss_via: 1, ..Settings::DEFAULT };
+        let a = Settings {
+            tracker: true,
+            kiss_via: 1,
+            ..Settings::DEFAULT
+        };
         let mut v = Vec2(std::vec::Vec::new());
         a.save(&mut v);
         let mut b = Settings::DEFAULT;
@@ -381,20 +404,39 @@ mod tests {
         assert_eq!((b.tracker, b.kiss_via, b.aprs_select()), (true, 1, 1));
         let mut old = Settings::DEFAULT;
         old.load(&mut SliceSource(&v.0[..v.0.len() - 18])); // 0.9.5's: no Tracker, KISS port, 0.9.6 mark, this build's, 0 4 2 5, ACARS frequency tool, 0 4 2 6 or C's name
-        assert_eq!((old.tracker, old.kiss_via, old.aprs_select()), (false, 2, 0));
+        assert_eq!(
+            (old.tracker, old.kiss_via, old.aprs_select()),
+            (false, 2, 0)
+        );
     }
 
     /// THM-3 (local build): a record from 0.9.6 (without this build's last three bytes) loads the theme's colour, ISS
     /// auto off and 5 s toasts, everything before in place (0.9.6's own fields too); this build's keeps them.
     #[test]
     fn record_from_0_9_6_loads_this_builds_defaults() {
-        let a = Settings { smeter_mix: true, iss_auto: true, popup_s: 8, tracker: true, kiss_via: 1, sq_soft: true, ..Settings::DEFAULT };
+        let a = Settings {
+            smeter_mix: true,
+            iss_auto: true,
+            popup_s: 8,
+            tracker: true,
+            kiss_via: 1,
+            sq_soft: true,
+            ..Settings::DEFAULT
+        };
         let mut v = Vec2(std::vec::Vec::new());
         a.save(&mut v);
         let mut b = Settings::DEFAULT;
         b.load(&mut SliceSource(&v.0[..v.0.len() - 15])); // and 0.9.8's three and the local two
-        assert_eq!((b.smeter_mix, b.iss_auto, b.popup_s), (false, false, 5), "0.9.6's record");
-        assert_eq!((b.tracker, b.kiss_via, b.sq_soft), (true, 1, true), "0.9.6's fields in place");
+        assert_eq!(
+            (b.smeter_mix, b.iss_auto, b.popup_s),
+            (false, false, 5),
+            "0.9.6's record"
+        );
+        assert_eq!(
+            (b.tracker, b.kiss_via, b.sq_soft),
+            (true, 1, true),
+            "0.9.6's fields in place"
+        );
         b.load(&mut SliceSource(&v.0));
         assert_eq!((b.smeter_mix, b.iss_auto, b.popup_s), (true, true, 8));
     }
@@ -403,12 +445,22 @@ mod tests {
     /// them) follows the ISS, without SSTV, the fields before in place.
     #[test]
     fn auto_follow_round_trip() {
-        let a = Settings { iss_auto: true, popup_s: 7, auto_sat: 57172, auto_sstv: true, ..Settings::DEFAULT };
+        let a = Settings {
+            iss_auto: true,
+            popup_s: 7,
+            auto_sat: 57172,
+            auto_sstv: true,
+            ..Settings::DEFAULT
+        };
         let mut v = Vec2(std::vec::Vec::new());
         a.save(&mut v);
         let mut b = Settings::DEFAULT;
         b.load(&mut SliceSource(&v.0[..v.0.len() - 12])); // and 0.9.8's three and the local two
-        assert_eq!((b.iss_auto, b.popup_s, b.auto_sat, b.auto_sstv), (true, 7, 25544, false), "Custom-096's record");
+        assert_eq!(
+            (b.iss_auto, b.popup_s, b.auto_sat, b.auto_sstv),
+            (true, 7, 25544, false),
+            "Custom-096's record"
+        );
         b.load(&mut SliceSource(&v.0));
         assert_eq!((b.auto_sat, b.auto_sstv), (57172, true));
     }
@@ -421,13 +473,25 @@ mod tests {
         use crate::settings::{GPS_AUTO, GPS_OFF, GPS_ON};
         let save = |gps: u8| {
             let mut v = Vec2(std::vec::Vec::new());
-            Settings { gps, ..Settings::DEFAULT }.save(&mut v);
+            Settings {
+                gps,
+                ..Settings::DEFAULT
+            }
+            .save(&mut v);
             v.0
         };
         let (off, on, auto) = (save(GPS_OFF), save(GPS_ON), save(GPS_AUTO));
-        assert_eq!((on.len(), auto.len()), (off.len(), off.len()), "the record's length stays");
+        assert_eq!(
+            (on.len(), auto.len()),
+            (off.len(), off.len()),
+            "the record's length stays"
+        );
         let at = off.iter().zip(&on).position(|(a, b)| a != b).unwrap();
-        assert_eq!((off[at], on[at], auto[at]), (false as u8, true as u8, 2), "as the old bool saved Off and On");
+        assert_eq!(
+            (off[at], on[at], auto[at]),
+            (false as u8, true as u8, 2),
+            "as the old bool saved Off and On"
+        );
         for (rec, want) in [(&off, GPS_OFF), (&on, GPS_ON), (&auto, GPS_AUTO)] {
             let mut b = Settings::DEFAULT;
             b.load(&mut SliceSource(rec));
@@ -435,7 +499,10 @@ mod tests {
         }
         let mut b = Settings::DEFAULT;
         b.load(&mut SliceSource(&on[..at]));
-        assert_eq!(b.gps, GPS_AUTO, "a record from before the byte: the default, Auto");
+        assert_eq!(
+            b.gps, GPS_AUTO,
+            "a record from before the byte: the default, Auto"
+        );
         let mut w = on.clone();
         w[at] = 7;
         b.load(&mut SliceSource(&w));
@@ -446,8 +513,15 @@ mod tests {
     /// A scan priority period past 0 1 3's choices (a damaged record) loads as the default (found by fuzzing).
     #[test]
     fn scan_priority_out_of_range_loads_as_the_default() {
-        for (v, want) in [(5u8, 5u8), (6, Settings::DEFAULT.scan_prio), (195, Settings::DEFAULT.scan_prio)] {
-            let mut b = Settings { scan_prio: v, ..Settings::DEFAULT };
+        for (v, want) in [
+            (5u8, 5u8),
+            (6, Settings::DEFAULT.scan_prio),
+            (195, Settings::DEFAULT.scan_prio),
+        ] {
+            let mut b = Settings {
+                scan_prio: v,
+                ..Settings::DEFAULT
+            };
             b.sanitize();
             assert_eq!(b.scan_prio, want, "{v}");
         }
@@ -466,7 +540,11 @@ mod tests {
             b.mic_v2 = false; // as the store's loader sets it
             b.load(&mut SliceSource(&v.0[..v.0.len() - 16])); // before `mic_v2`, this build's ten bytes, 0 4 2 5's speed, the ACARS frequency and the resumed tool, 0 4 2 6, C's name
             b.mic_upgrade();
-            assert_eq!((b.mic_gain, b.mic_v2), (want, true), "old record at {stored}");
+            assert_eq!(
+                (b.mic_gain, b.mic_v2),
+                (want, true),
+                "old record at {stored}"
+            );
         }
         let mut a = Settings::DEFAULT;
         a.mic_gain = 5;
@@ -488,7 +566,11 @@ mod tests {
         a.save(&mut v);
         let mut b = Settings::DEFAULT;
         b.load(&mut SliceSource(&v.0[..v.0.len() - AFTER_SPARE]));
-        assert_eq!((b.mic_gain, b.tx_timeout_s()), (8, 120), "TX-30: an older record's timeout is the default");
+        assert_eq!(
+            (b.mic_gain, b.tx_timeout_s()),
+            (8, 120),
+            "TX-30: an older record's timeout is the default"
+        );
         b.load(&mut SliceSource(&v.0));
         assert_eq!(b.mic_gain, 8);
     }
@@ -497,8 +579,11 @@ mod tests {
     /// `settings::MAX_PAYLOAD`).
     #[test]
     fn record_fits_the_store() {
-        let leak = || -> &'static mut Settings { std::boxed::Box::leak(std::boxed::Box::new(Settings::DEFAULT)) };
-        let alert = || std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
+        let leak = || -> &'static mut Settings {
+            std::boxed::Box::leak(std::boxed::Box::new(Settings::DEFAULT))
+        };
+        let alert =
+            || std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
         let a = App::new(leak(), alert());
         let mut c = Count(2);
         Settings::DEFAULT.save(&mut c);
@@ -530,7 +615,8 @@ mod tests {
             s.aprs_mode = aprs;
             std::boxed::Box::leak(std::boxed::Box::new(s))
         };
-        let alert = || std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
+        let alert =
+            || std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
         let mut a = App::new(leak(true), alert());
         a.set_watch(0);
         a.active = 2;
@@ -540,8 +626,16 @@ mod tests {
         let mut b = App::new(leak(true), alert());
         b.restore_state(&mut SliceSource(&v.0), &store);
         assert_eq!(b.active, 2);
-        assert!(b.out.q.len() <= 24, "{} waiting: the queue (32) keeps room past the burst", b.out.q.len());
-        assert_eq!(boot_cmds(&mut b)[0], Some(2), "MODE-6.5: the saved active slot reaches the Radio task");
+        assert!(
+            b.out.q.len() <= 24,
+            "{} waiting: the queue (32) keeps room past the burst",
+            b.out.q.len()
+        );
+        assert_eq!(
+            boot_cmds(&mut b)[0],
+            Some(2),
+            "MODE-6.5: the saved active slot reaches the Radio task"
+        );
     }
 
     /// MODE-6.5: the power-on burst, App::new and then the saved state, fits the UI's queue: the Radio task gets the
@@ -549,8 +643,11 @@ mod tests {
     #[test]
     fn app_state_round_trip() {
         let store = Sample::new();
-        let leak = || -> &'static mut Settings { std::boxed::Box::leak(std::boxed::Box::new(Settings::DEFAULT)) };
-        let alert = || std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
+        let leak = || -> &'static mut Settings {
+            std::boxed::Box::leak(std::boxed::Box::new(Settings::DEFAULT))
+        };
+        let alert =
+            || std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
         let mut a = App::new(leak(), alert());
         a.set_channel(1, 1, 1, &store);
         a.set_watch(2);
@@ -562,8 +659,16 @@ mod tests {
         b.restore_state(&mut SliceSource(&v.0), &store);
         assert_eq!(b.active, 2);
         assert_eq!(b.watch, 2);
-        assert_eq!(boot_cmds(&mut b), [Some(2), Some(0b111), Some(0)], "MODE-6.5: active, watch, APRS slot");
-        assert_eq!(boot_cmds(&mut App::new(leak(), alert()))[0], Some(0), "first boot: App::new alone");
+        assert_eq!(
+            boot_cmds(&mut b),
+            [Some(2), Some(0b111), Some(0)],
+            "MODE-6.5: active, watch, APRS slot"
+        );
+        assert_eq!(
+            boot_cmds(&mut App::new(leak(), alert()))[0],
+            Some(0),
+            "first boot: App::new alone"
+        );
 
         assert_eq!(b.slots[0].vfo, 14_652_000);
         assert_eq!(b.slots[1].ch.map(|c| c.num), a.slots[1].ch.map(|c| c.num));

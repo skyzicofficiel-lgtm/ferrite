@@ -72,15 +72,33 @@ const LAST: u8 = PAGES.len() as u8 - 1;
 const REGION_ROWS: u8 = REGION_LIST.len() as u8;
 /// Battery Save levels and their trade-off (chapter 33's table).
 const SAVE: [(&str, &str, crate::text::Txt); 4] = [
-    ("Off", "always on", txt!("Receivers always on: hears everything, shortest battery life.")),
-    ("Level 1", "38 % on", txt!("On 300 ms, off 500 ms: a signal can be heard up to 0.5 s late.")),
-    ("Level 2", "20 % on", txt!("On 180 ms, off 700 ms: a signal can be heard up to 0.7 s late.")),
-    ("Level 3", "18 % on", txt!("On 180 ms, off 800 ms: a signal can be heard up to 0.8 s late.")),
+    (
+        "Off",
+        "always on",
+        txt!("Receivers always on: hears everything, shortest battery life."),
+    ),
+    (
+        "Level 1",
+        "38 % on",
+        txt!("On 300 ms, off 500 ms: a signal can be heard up to 0.5 s late."),
+    ),
+    (
+        "Level 2",
+        "20 % on",
+        txt!("On 180 ms, off 700 ms: a signal can be heard up to 0.7 s late."),
+    ),
+    (
+        "Level 3",
+        "18 % on",
+        txt!("On 180 ms, off 800 ms: a signal can be heard up to 0.8 s late."),
+    ),
 ];
 /// Owner card fields.
 const OWNER: [&str; 3] = ["Name", "Phone", "E-mail"];
 /// Multi-tap letters per digit key (KEY-12); the digit itself comes last.
-const TAPS: [&[u8]; 10] = [b" 0", b".-/@1", b"ABC2", b"DEF3", b"GHI4", b"JKL5", b"MNO6", b"PQRS7", b"TUV8", b"WXYZ9"];
+const TAPS: [&[u8]; 10] = [
+    b" 0", b".-/@1", b"ABC2", b"DEF3", b"GHI4", b"JKL5", b"MNO6", b"PQRS7", b"TUV8", b"WXYZ9",
+];
 /// A second tap on the same key within this long picks the next letter.
 const TAP_MS: u32 = 1000;
 
@@ -111,12 +129,23 @@ pub(crate) fn callsign(app: &mut App) {
 impl Setup {
     /// From the start (MENU 0 9 7 1).
     pub fn new(first: bool) -> Self {
-        Setup { page: 0, row: 0, flags: if first { FIRST } else { 0 }, tap_key: 0, tap_n: 0, tap_at: 0 }
+        Setup {
+            page: 0,
+            row: 0,
+            flags: if first { FIRST } else { 0 },
+            tap_key: 0,
+            tap_n: 0,
+            tap_at: 0,
+        }
     }
 
     /// One page on its own, as a setting's editor.
     pub fn single(page: u8) -> Self {
-        Setup { page, flags: SINGLE, ..Setup::new(false) }
+        Setup {
+            page,
+            flags: SINGLE,
+            ..Setup::new(false)
+        }
     }
 
     fn with(self, app: &mut App, f: impl FnOnce(&mut Setup)) {
@@ -150,7 +179,9 @@ impl Setup {
 
     fn go(self, app: &mut App, page: u8) {
         let row = Setup::first_row(app, page);
-        self.with(app, |s| (s.page, s.row, s.tap_key, s.flags) = (page, row, 0, s.flags & (FIRST | SINGLE)));
+        self.with(app, |s| {
+            (s.page, s.row, s.tap_key, s.flags) = (page, row, 0, s.flags & (FIRST | SINGLE))
+        });
     }
 
     fn finish(self, app: &mut App) {
@@ -178,7 +209,11 @@ impl Setup {
             };
         }
         let digits = self.flags & DIGITS != 0;
-        let n = if again && !digits { (self.tap_n + 1) % set.len() as u8 } else { 0 };
+        let n = if again && !digits {
+            (self.tap_n + 1) % set.len() as u8
+        } else {
+            0
+        };
         let mut c = if digits { b'0' + d } else { set[n as usize] };
         if self.flags & LOWER != 0 {
             c = c.to_ascii_lowercase();
@@ -275,14 +310,20 @@ impl View for Setup {
         match (e.key, e.press) {
             (Key::Up | Key::Down, Short | Repeat) if self.rows() > 1 => {
                 let n = self.rows();
-                let row = if e.key == Key::Up { (self.row + n - 1) % n } else { (self.row + 1) % n };
+                let row = if e.key == Key::Up {
+                    (self.row + n - 1) % n
+                } else {
+                    (self.row + 1) % n
+                };
                 self.with(app, |s| (s.row, s.tap_key) = (row, 0));
                 if let (Ask::BatterySave, r) = (ask, row) {
                     app.change(Item::BatterySave, r as i32 - app.bsave as i32);
                 }
             }
             (Key::Left, Short | Repeat) if text => self.delete(app),
-            (Key::Left | Key::Right, Short | Repeat) => self.turn(app, if e.key == Key::Right { 1 } else { -1 }),
+            (Key::Left | Key::Right, Short | Repeat) => {
+                self.turn(app, if e.key == Key::Right { 1 } else { -1 })
+            }
             (Key::Digit(d), Short) if text => self.tap(app, d),
             // KEY-12: * (marked _) is the space on the owner card (a callsign has none, SETUP-12).
             (Key::Star, Short) if ask == Ask::Owner => {
@@ -298,7 +339,9 @@ impl View for Setup {
                     (_, LOWER) => DIGITS,
                     _ => 0,
                 };
-                self.with(app, |s| (s.flags, s.tap_key) = (s.flags & (FIRST | SINGLE) | next, 0));
+                self.with(app, |s| {
+                    (s.flags, s.tap_key) = (s.flags & (FIRST | SINGLE) | next, 0)
+                });
             }
             // OK on a region chooses it and goes on: no region is chosen for you (SETUP-3).
             (Key::Menu, Short) if ask == Ask::Region && self.row < REGION_ROWS => {
@@ -312,7 +355,9 @@ impl View for Setup {
                 }
             }
             (Key::Menu, Short) if single => self.finish(app),
-            (Key::Menu, Short) if ask == Ask::Region && self.row == REGION_ROWS => self.turn(app, 1),
+            (Key::Menu, Short) if ask == Ask::Region && self.row == REGION_ROWS => {
+                self.turn(app, 1)
+            }
             (Key::Menu, Short) if self.page == LAST => self.finish(app),
             (Key::Menu, Short) => self.go(app, self.page + 1),
             (Key::Exit, Short) if single => app.back(),
@@ -341,7 +386,14 @@ impl View for Setup {
                     let _ = uwrite!(t, " {} of {}", page + 1, PAGES.len());
                     lcd.text4(x, 14, t.as_bytes(), &UI_12, SUB, BG);
                     for i in 0..8 {
-                        lcd.fill_r(154 + 10 * i, 8, 7, 3, 1, if i <= page as i32 { BLUE } else { LINE });
+                        lcd.fill_r(
+                            154 + 10 * i,
+                            8,
+                            7,
+                            3,
+                            1,
+                            if i <= page as i32 { BLUE } else { LINE },
+                        );
                     }
                 }
                 lcd.fill(0, 19, 240, 1, LINE);
@@ -350,10 +402,31 @@ impl View for Setup {
         // Heading and text.
         let (head, text, _) = PAGES[page as usize];
         if app.dirty(R_TOP, Mix::new().h(&page).get()) {
-            w::field(lcd, 10, 220, 24, 50, 45, head.as_bytes(), const { &w::st(&UI_15B, TEXT, BG, Align::Left) });
+            w::field(
+                lcd,
+                10,
+                220,
+                24,
+                50,
+                45,
+                head.as_bytes(),
+                const { &w::st(&UI_15B, TEXT, BG, Align::Left) },
+            );
             let text = crate::text::load(text); // UPD-22: read when the page is drawn
             if !text.is_empty() {
-                w::wrap(lcd, 10, 220, 50, if ask == Ask::Nothing { 200 } else { 94 }, 63, 15, text.as_bytes(), &UI_12, SUB, BG);
+                w::wrap(
+                    lcd,
+                    10,
+                    220,
+                    50,
+                    if ask == Ask::Nothing { 200 } else { 94 },
+                    63,
+                    15,
+                    text.as_bytes(),
+                    &UI_12,
+                    SUB,
+                    BG,
+                );
             }
         }
         match ask {
@@ -371,7 +444,16 @@ impl View for Setup {
                     } else {
                         "digits type \u{b7} # letters/digits".as_bytes()
                     };
-                    w::field(lcd, 10, 220, 170, 186, 182, tip, &w::st(&UI_12, if long { AMBER } else { SUB }, BG, Align::Left));
+                    w::field(
+                        lcd,
+                        10,
+                        220,
+                        170,
+                        186,
+                        182,
+                        tip,
+                        &w::st(&UI_12, if long { AMBER } else { SUB }, BG, Align::Left),
+                    );
                     w::key_line(lcd, 10, 230, 200, "\x1b", "delete", BG);
                 }
             }
@@ -382,20 +464,66 @@ impl View for Setup {
                     let name = REGION_LIST[r as usize - 1];
                     let note = if region == r { "chosen" } else { "" };
                     let focused = row == i;
-                    if app.dirty(R_ROW + i as usize, Mix::new().h(&focused).h(&(region == r)).get()) {
-                        choice(lcd, 94 + 19 * i as i32, 17, name.as_bytes(), note.as_bytes(), focused); // 17: odd, DISP-20
+                    if app.dirty(
+                        R_ROW + i as usize,
+                        Mix::new().h(&focused).h(&(region == r)).get(),
+                    ) {
+                        choice(
+                            lcd,
+                            94 + 19 * i as i32,
+                            17,
+                            name.as_bytes(),
+                            note.as_bytes(),
+                            focused,
+                        ); // 17: odd, DISP-20
                     }
                 }
-                if app.dirty(R_ROW + REGION_ROWS as usize, Mix::new().h(&ext).h(&(row == REGION_ROWS)).get()) {
+                if app.dirty(
+                    R_ROW + REGION_ROWS as usize,
+                    Mix::new().h(&ext).h(&(row == REGION_ROWS)).get(),
+                ) {
                     lcd.fill(10, 246, 220, 1, LINE);
                     let sel = row == REGION_ROWS;
                     let bg = if sel { FOCUS } else { BG };
                     ferrite_ui::canvas::banded(lcd, 0, 247, 240, 23, BG, |lcd| {
                         lcd.fill_r(4, 248, 232, 21, 1, bg);
-                        w::field(lcd, 10, 120, 249, 267, 262, b"Extend TX", &w::st(&UI_12, if sel { BLUE } else { TEXT }, bg, Align::Left));
-                        w::field(lcd, 130, 100, 249, 267, 262, ON_OFF[ext as usize].as_bytes(), &w::st(&UI_12, SUB, bg, Align::Right));
+                        w::field(
+                            lcd,
+                            10,
+                            120,
+                            249,
+                            267,
+                            262,
+                            b"Extend TX",
+                            &w::st(&UI_12, if sel { BLUE } else { TEXT }, bg, Align::Left),
+                        );
+                        w::field(
+                            lcd,
+                            130,
+                            100,
+                            249,
+                            267,
+                            262,
+                            ON_OFF[ext as usize].as_bytes(),
+                            &w::st(&UI_12, SUB, bg, Align::Right),
+                        );
                     });
-                    w::wrap(lcd, 10, 220, 270, 300, 283, 15, crate::text::load(txt!("On: transmit outside the amateur bands too. Warns first.")).as_bytes(), &UI_12, SUB, BG);
+                    w::wrap(
+                        lcd,
+                        10,
+                        220,
+                        270,
+                        300,
+                        283,
+                        15,
+                        crate::text::load(txt!(
+                            "On: transmit outside the amateur bands too. Warns first."
+                        ))
+                        .as_bytes(),
+                        &UI_12,
+                        SUB,
+                        BG,
+                    );
                 }
             }
             Ask::Owner => {
@@ -403,7 +531,15 @@ impl View for Setup {
                     let v = app.set.owner[i];
                     let f = self.row as usize == i;
                     if app.dirty(R_ROW + i, Mix::new().h(&v).h(&f).get()) {
-                        text_box(lcd, 112 + 42 * i as i32, 38, OWNER[i].as_bytes(), v.as_bytes(), f, false);
+                        text_box(
+                            lcd,
+                            112 + 42 * i as i32,
+                            38,
+                            OWNER[i].as_bytes(),
+                            v.as_bytes(),
+                            f,
+                            false,
+                        );
                     }
                 }
                 let mode = self.flags & (LOWER | DIGITS);
@@ -411,7 +547,16 @@ impl View for Setup {
                     let m = ["ABC", "abc", "123"][(mode / 4) as usize];
                     let mut t = Buf::<48>::new();
                     let _ = uwrite!(t, "{} \u{b7} # changes", m);
-                    w::field(lcd, 10, 220, 240, 258, 254, t.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
+                    w::field(
+                        lcd,
+                        10,
+                        220,
+                        240,
+                        258,
+                        254,
+                        t.as_bytes(),
+                        const { &w::st(&UI_12, SUB, BG, Align::Left) },
+                    );
                     w::key_line(lcd, 10, 230, 272, "\x1b", "delete", BG);
                 }
             }
@@ -422,7 +567,11 @@ impl View for Setup {
                 if cx.dev.gps == ferrite_core::msg::GpsState::Fix {
                     tz.push(b", GPS");
                 }
-                let vals: [&[u8]; 3] = [tz.as_bytes(), CLOCKS[s.clock as usize % 2].as_bytes(), UNITS[s.units as usize % 3].as_bytes()];
+                let vals: [&[u8]; 3] = [
+                    tz.as_bytes(),
+                    CLOCKS[s.clock as usize % 2].as_bytes(),
+                    UNITS[s.units as usize % 3].as_bytes(),
+                ];
                 for (i, (name, v)) in ["Time zone", "Clock", "Units"].iter().zip(vals).enumerate() {
                     let f = self.row as usize == i;
                     if app.dirty(R_ROW + i, Mix::new().h(&v).h(&f).get()) {
@@ -436,21 +585,62 @@ impl View for Setup {
                     for i in 0..3 {
                         preview(lcd, 10 + 75 * i, 100, i as u8, layout == i as u8, row == 0);
                     }
-                    w::field(lcd, 10, 220, 196, 212, 208, LAYOUTS[layout as usize % LAYOUTS.len()].as_bytes(), const { &w::st(&UI_12, TEXT, BG, Align::Center) });
+                    w::field(
+                        lcd,
+                        10,
+                        220,
+                        196,
+                        212,
+                        208,
+                        LAYOUTS[layout as usize % LAYOUTS.len()].as_bytes(),
+                        const { &w::st(&UI_12, TEXT, BG, Align::Center) },
+                    );
                 }
                 if app.dirty(R_ROW + 1, Mix::new().h(&theme).h(&(row == 1)).get()) {
-                    choice(lcd, 222, 23, b"Theme", THEMES[theme as usize % THEMES.len()].as_bytes(), row == 1);
+                    choice(
+                        lcd,
+                        222,
+                        23,
+                        b"Theme",
+                        THEMES[theme as usize % THEMES.len()].as_bytes(),
+                        row == 1,
+                    );
                 }
             }
             Ask::BatterySave => {
                 let b = app.bsave;
                 for (i, (name, on, _)) in SAVE.iter().enumerate() {
-                    if app.dirty(R_ROW + i, Mix::new().h(&(b as usize == i)).h(&(self.row as usize == i)).get()) {
-                        choice(lcd, 124 + 27 * i as i32, 23, name.as_bytes(), on.as_bytes(), b as usize == i);
+                    if app.dirty(
+                        R_ROW + i,
+                        Mix::new()
+                            .h(&(b as usize == i))
+                            .h(&(self.row as usize == i))
+                            .get(),
+                    ) {
+                        choice(
+                            lcd,
+                            124 + 27 * i as i32,
+                            23,
+                            name.as_bytes(),
+                            on.as_bytes(),
+                            b as usize == i,
+                        );
                     }
                 }
                 if app.dirty(R_ROW + 4, Mix::new().h(&b).get()) {
-                    w::wrap(lcd, 10, 220, 236, 280, 250, 14, crate::text::load(SAVE[b as usize % 4].2).as_bytes(), &UI_12, TEXT, BG);
+                    w::wrap(
+                        lcd,
+                        10,
+                        220,
+                        236,
+                        280,
+                        250,
+                        14,
+                        crate::text::load(SAVE[b as usize % 4].2).as_bytes(),
+                        &UI_12,
+                        TEXT,
+                        BG,
+                    );
                 }
             }
             Ask::Summary => {
@@ -458,11 +648,33 @@ impl View for Setup {
                 let vals = summary(app, n);
                 for (i, (l, v)) in SUMMARY.iter().zip(&vals).enumerate() {
                     let c = if i == 6 && n == 0 { SUB } else { TEXT };
-                    app.kv(lcd, i, 53 + 24 * i as i32, 24, &w::KV_STATUS, l.as_bytes(), v.as_bytes(), c, false);
+                    app.kv(
+                        lcd,
+                        i,
+                        53 + 24 * i as i32,
+                        24,
+                        &w::KV_STATUS,
+                        l.as_bytes(),
+                        v.as_bytes(),
+                        c,
+                        false,
+                    );
                 }
                 let no_call = app.set.callsign.is_empty();
                 if app.dirty(R_HELP, Mix::new().h(&no_call).get()) {
-                    w::wrap(lcd, 10, 220, 222, 299, 236, 15, summary_note(app).as_bytes(), &UI_12, SUB, BG);
+                    w::wrap(
+                        lcd,
+                        10,
+                        220,
+                        222,
+                        299,
+                        236,
+                        15,
+                        summary_note(app).as_bytes(),
+                        &UI_12,
+                        SUB,
+                        BG,
+                    );
                 }
             }
         }
@@ -483,14 +695,26 @@ impl View for Setup {
 }
 
 /// The summary's rows (SETUP-10).
-const SUMMARY: [&str; 7] = ["Callsign", "Region", "Extend TX", "Time zone", "Home", "Battery Save", "Channels"];
+const SUMMARY: [&str; 7] = [
+    "Callsign",
+    "Region",
+    "Extend TX",
+    "Time zone",
+    "Home",
+    "Battery Save",
+    "Channels",
+];
 
 /// The summary's values and its note (SETUP-10: the transmit state, no channels yet and how to add them), with
 /// `n` channels stored.
 fn summary(app: &App, n: u16) -> [Buf<32>; 7] {
     let s = *app.set;
     let mut v = [Buf::<32>::new(); 7];
-    v[0].set(if s.callsign.is_empty() { b"none".as_slice() } else { s.callsign.as_bytes() });
+    v[0].set(if s.callsign.is_empty() {
+        b"none".as_slice()
+    } else {
+        s.callsign.as_bytes()
+    });
     v[1].set(s.region_name().as_bytes());
     v[2].set(ON_OFF[s.extend_tx as usize].as_bytes());
     let mut tz = Buf::<16>::new();
@@ -499,7 +723,12 @@ fn summary(app: &App, n: u16) -> [Buf<32>; 7] {
     if s.clock_gps {
         v[3].push(b", from GPS");
     }
-    let _ = uwrite!(v[4], "{} \u{b7} {}", LAYOUTS[s.layout as usize % LAYOUTS.len()], THEMES[s.theme as usize % THEMES.len()]);
+    let _ = uwrite!(
+        v[4],
+        "{} \u{b7} {}",
+        LAYOUTS[s.layout as usize % LAYOUTS.len()],
+        THEMES[s.theme as usize % THEMES.len()]
+    );
     let mut bs = Buf::<16>::new();
     app.item_text(Item::BatterySave, true, &mut bs);
     v[5].set(bs.as_bytes());
@@ -515,7 +744,9 @@ fn summary(app: &App, n: u16) -> [Buf<32>; 7] {
 fn summary_note(app: &App) -> Buf<160> {
     let mut note = Buf::<160>::new();
     if app.set.callsign.is_empty() {
-        note.push(crate::text::load(txt!("No callsign: automatic transmissions stay off. ")).as_bytes());
+        note.push(
+            crate::text::load(txt!("No callsign: automatic transmissions stay off. ")).as_bytes(),
+        );
     }
     note.push(crate::text::load(txt!("Add channels with hold 9 on a VFO, or load them with Ferrite Console. Run setup again: MENU 0 9 7 1.")).as_bytes());
     note
@@ -536,31 +767,63 @@ impl Setup {
             Ask::Region => {
                 for i in 0..REGION_ROWS {
                     let r = crate::settings::region_at(i);
-                    row(REGION_LIST[r as usize - 1].as_bytes(), if app.set.region == r { b"chosen" } else { b"" }, self.row == i);
+                    row(
+                        REGION_LIST[r as usize - 1].as_bytes(),
+                        if app.set.region == r { b"chosen" } else { b"" },
+                        self.row == i,
+                    );
                 }
-                row(b"Extend TX", ON_OFF[app.set.extend_tx as usize].as_bytes(), self.row == REGION_ROWS);
+                row(
+                    b"Extend TX",
+                    ON_OFF[app.set.extend_tx as usize].as_bytes(),
+                    self.row == REGION_ROWS,
+                );
             }
             Ask::Owner => {
                 for (i, name) in OWNER.iter().enumerate() {
-                    row(name.as_bytes(), app.set.owner[i].as_bytes(), self.row as usize == i);
+                    row(
+                        name.as_bytes(),
+                        app.set.owner[i].as_bytes(),
+                        self.row as usize == i,
+                    );
                 }
             }
             Ask::Time => {
                 let st = *app.set;
                 let mut tz = Buf::<16>::new();
                 st.tz_text(&mut tz);
-                let vals: [&[u8]; 3] = [tz.as_bytes(), CLOCKS[st.clock as usize % 2].as_bytes(), UNITS[st.units as usize % 3].as_bytes()];
+                let vals: [&[u8]; 3] = [
+                    tz.as_bytes(),
+                    CLOCKS[st.clock as usize % 2].as_bytes(),
+                    UNITS[st.units as usize % 3].as_bytes(),
+                ];
                 for (i, (name, v)) in ["Time zone", "Clock", "Units"].iter().zip(vals).enumerate() {
                     row(name.as_bytes(), v, self.row as usize == i);
                 }
             }
             Ask::Look => {
-                row(b"Home", LAYOUTS[app.set.layout as usize % LAYOUTS.len()].as_bytes(), self.row == 0);
-                row(b"Theme", THEMES[app.set.theme as usize % THEMES.len()].as_bytes(), self.row == 1);
+                row(
+                    b"Home",
+                    LAYOUTS[app.set.layout as usize % LAYOUTS.len()].as_bytes(),
+                    self.row == 0,
+                );
+                row(
+                    b"Theme",
+                    THEMES[app.set.theme as usize % THEMES.len()].as_bytes(),
+                    self.row == 1,
+                );
             }
             Ask::BatterySave => {
                 for (i, (name, on, _)) in SAVE.iter().enumerate() {
-                    row(name.as_bytes(), if app.bsave as usize == i { b"chosen" } else { on.as_bytes() }, self.row as usize == i);
+                    row(
+                        name.as_bytes(),
+                        if app.bsave as usize == i {
+                            b"chosen"
+                        } else {
+                            on.as_bytes()
+                        },
+                        self.row as usize == i,
+                    );
                 }
             }
             Ask::Summary => {
@@ -571,7 +834,12 @@ impl Setup {
                 note = summary_note(app);
             }
         }
-        (self.page + 1, PAGES.len() as u8, PAGES[self.page as usize].0, note)
+        (
+            self.page + 1,
+            PAGES.len() as u8,
+            PAGES[self.page as usize].0,
+            note,
+        )
     }
 }
 
@@ -582,19 +850,58 @@ fn choice(lcd: &mut impl Panel, y: i32, h: i32, name: &[u8], note: &[u8], sel: b
         lcd.fill_r(10, y, 220, h, 1, bg);
         lcd.frame_r(10, y, 220, h, 1, edge);
         let base = y + h / 2 + 5;
-        w::field(lcd, 17, 120, y + 2, y + h - 2, base, name, &w::st(&UI_12, TEXT, bg, Align::Left));
-        w::field(lcd, 137, 86, y + 2, y + h - 2, base, note, &w::st(&UI_12, SUB, bg, Align::Right));
+        w::field(
+            lcd,
+            17,
+            120,
+            y + 2,
+            y + h - 2,
+            base,
+            name,
+            &w::st(&UI_12, TEXT, bg, Align::Left),
+        );
+        w::field(
+            lcd,
+            137,
+            86,
+            y + 2,
+            y + h - 2,
+            base,
+            note,
+            &w::st(&UI_12, SUB, bg, Align::Right),
+        );
     });
 }
 
 /// A text field in a box: label above, the text with a cursor when focused (SetupCall); `big` for the callsign.
-fn text_box(lcd: &mut impl Panel, y: i32, h: i32, label: &[u8], text: &[u8], focused: bool, big: bool) {
+fn text_box(
+    lcd: &mut impl Panel,
+    y: i32,
+    h: i32,
+    label: &[u8],
+    text: &[u8],
+    focused: bool,
+    big: bool,
+) {
     let edge = if focused { BLUE } else { LINE };
     ferrite_ui::canvas::banded(lcd, 0, y - 1, 240, h + 2, BG, |lcd| {
         lcd.frame_r(10, y, 220, h, 2, edge);
         lcd.text4_rows(18, y + 14, label, &UI_12, SUB, BG, y + 1, y + 18);
-        let (f, base) = if big { (&UI_15B, y + 37) } else { (&UI_12, y + 30) };
-        let tw = lcd.text4_rows(18, base, w::fit(text, f, 196), f, TEXT, BG, y + 18, y + h - 1);
+        let (f, base) = if big {
+            (&UI_15B, y + 37)
+        } else {
+            (&UI_12, y + 30)
+        };
+        let tw = lcd.text4_rows(
+            18,
+            base,
+            w::fit(text, f, 196),
+            f,
+            TEXT,
+            BG,
+            y + 18,
+            y + h - 1,
+        );
         if focused {
             let ch = if big { 16 } else { 13 };
             lcd.fill(19 + tw, base - ch + 2, if big { 6 } else { 5 }, ch, TEXT);
@@ -604,7 +911,15 @@ fn text_box(lcd: &mut impl Panel, y: i32, h: i32, label: &[u8], text: &[u8], foc
 
 /// A small picture of a home layout (0 watch, 1 single + scope, 2 watch + activity), 68 x 90.
 fn preview(lcd: &mut impl Panel, x: i32, y: i32, which: u8, chosen: bool, focus: bool) {
-    let edge = if chosen { if focus { BLUE } else { SUB } } else { LINE };
+    let edge = if chosen {
+        if focus {
+            BLUE
+        } else {
+            SUB
+        }
+    } else {
+        LINE
+    };
     ferrite_ui::canvas::banded(lcd, x, y, 68, 90, BG, |lcd| {
         lcd.frame_r(x, y, 68, 90, 2, edge);
         let cards: &[(i32, i32)] = match which {
@@ -617,7 +932,10 @@ fn preview(lcd: &mut impl Panel, x: i32, y: i32, which: u8, chosen: bool, focus:
         }
         if which == 1 {
             // the scope's bars
-            for (i, h) in [6, 10, 4, 18, 30, 12, 5, 8, 22, 6, 4, 9].into_iter().enumerate() {
+            for (i, h) in [6, 10, 4, 18, 30, 12, 5, 8, 22, 6, 4, 9]
+                .into_iter()
+                .enumerate()
+            {
                 lcd.fill(x + 7 + 5 * i as i32, y + 84 - h, 3, h, BLUE);
             }
         } else if which == 2 {
@@ -638,8 +956,14 @@ pub struct ExtendTx;
 
 /// The warning's lines: text and colour.
 const WARNING: [(&str, u16); 4] = [
-    ("Transmit wherever the radio can, not only on your region's amateur bands.", TEXT),
-    ("This may be illegal where you are, and it can interfere with services people rely on.", AMBER),
+    (
+        "Transmit wherever the radio can, not only on your region's amateur bands.",
+        TEXT,
+    ),
+    (
+        "This may be illegal where you are, and it can interfere with services people rely on.",
+        AMBER,
+    ),
     ("You are responsible for every transmission.", TEXT),
     ("Emergency frequencies still ask for a second PTT.", SUB),
 ];
@@ -664,10 +988,31 @@ impl View for ExtendTx {
     fn render(self, app: &mut App, lcd: &mut impl Panel, _: &Cx<impl ChannelStore>) {
         if app.dirty(R_TOP, 1) {
             w::warn_icon(lcd, 10, 30, AMBER, BG);
-            w::field(lcd, 30, 200, 24, 48, 41, b"Extend TX", const { &w::st(&UI_15B, AMBER, BG, Align::Left) });
+            w::field(
+                lcd,
+                30,
+                200,
+                24,
+                48,
+                41,
+                b"Extend TX",
+                const { &w::st(&UI_15B, AMBER, BG, Align::Left) },
+            );
             let mut y = 60;
             for (t, c) in WARNING {
-                let n = w::wrap(lcd, 10, 220, y, y + 60, y + 14, 15, t.as_bytes(), &UI_12, c, BG);
+                let n = w::wrap(
+                    lcd,
+                    10,
+                    220,
+                    y,
+                    y + 60,
+                    y + 14,
+                    15,
+                    t.as_bytes(),
+                    &UI_12,
+                    c,
+                    BG,
+                );
                 y += 15 * n + 10;
             }
         }

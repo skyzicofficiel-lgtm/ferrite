@@ -14,7 +14,11 @@ fn scanning(t: &mut T) -> u8 {
     t.tap(Key::Side(2));
     assert!(matches!(t.screen(), Screen::Scan(_)), "{}", t.name());
     let a = t.app.active;
-    t.live.slots[a as usize] = SlotLive { freq: mhz(145) + 50_000, scanning: true, ..Default::default() };
+    t.live.slots[a as usize] = SlotLive {
+        freq: mhz(145) + 50_000,
+        scanning: true,
+        ..Default::default()
+    };
     t.wait(100);
     a
 }
@@ -43,7 +47,10 @@ fn band_scan_as_drawn() {
     t.live.slots[a as usize].rssi = -70;
     t.wait(100);
     t.shows("RX");
-    assert!(t.px(25, 117, ferrite_ui::gfx::GREEN) > 50, "the card's border green while it hears");
+    assert!(
+        t.px(25, 117, ferrite_ui::gfx::GREEN) > 50,
+        "the card's border green while it hears"
+    );
     t.live.slots[a as usize].squelch_open = false;
     stop_on(&mut t, a, HIT, -70);
     t.shows("146.520");
@@ -64,7 +71,11 @@ fn hints_on_a_hit() {
     t.tap(Key::Up);
     assert_eq!(t.toast(), "Skipped / up");
     t.tap(Key::Hash);
-    assert_eq!(t.toast(), "No skip list / * skips it once", "a band scan has no list to keep it in");
+    assert_eq!(
+        t.toast(),
+        "No skip list / * skips it once",
+        "a band scan has no list to keep it in"
+    );
     t.live.slots[a as usize].held = false;
     t.tap(Key::Hash);
     assert_eq!(t.toast(), "Nothing to skip / ");
@@ -79,7 +90,14 @@ fn hit_list_tunes_the_vfo() {
     stop_on(&mut t, a, HIT, -70);
     stop_on(&mut t, a, mhz(147) + 30_000, -90);
     t.tap(Key::Menu);
-    assert!(matches!(t.screen(), Screen::Scan(Scan { list: true, sel: 0, .. })));
+    assert!(matches!(
+        t.screen(),
+        Screen::Scan(Scan {
+            list: true,
+            sel: 0,
+            ..
+        })
+    ));
     t.shows("Scan hits");
     t.shows("2 of 16");
     t.shows("147.300");
@@ -171,7 +189,12 @@ fn spans_and_ages() {
         scan::span(s, &mut b);
         assert_eq!(b.as_bytes(), want.as_bytes());
     }
-    for (ms, want) in [(500, "now"), (12_000, "12 s"), (180_000, "3 min"), (7_200_000, "2 h")] {
+    for (ms, want) in [
+        (500, "now"),
+        (12_000, "12 s"),
+        (180_000, "3 min"),
+        (7_200_000, "2 h"),
+    ] {
         scan::ago(ms, &mut b);
         assert_eq!(b.as_bytes(), want.as_bytes());
     }

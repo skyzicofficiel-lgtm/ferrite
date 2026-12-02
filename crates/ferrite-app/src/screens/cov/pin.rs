@@ -40,7 +40,10 @@ fn power_on_misses_and_wait() {
     t.tap(Key::Left);
     t.ptt(true);
     t.ptt(false);
-    assert!(matches!(t.screen(), Screen::Pin(_)), "PTT waits for the PIN");
+    assert!(
+        matches!(t.screen(), Screen::Pin(_)),
+        "PTT waits for the PIN"
+    );
     for k in 0..3 {
         digits(&mut t, &[9, 9, 9, 9]);
         t.tap(Key::Menu);
@@ -56,7 +59,10 @@ fn power_on_misses_and_wait() {
     t.reads("note=\"Wait 30 s\"");
     digits(&mut t, &[1, 2, 3, 4]);
     t.tap(Key::Menu);
-    assert!(matches!(t.screen(), Screen::Pin(_)), "nothing while waiting");
+    assert!(
+        matches!(t.screen(), Screen::Pin(_)),
+        "nothing while waiting"
+    );
     t.wait(30_500);
     digits(&mut t, &[1, 2, 3, 4]);
     t.tap(Key::Menu);

@@ -27,7 +27,14 @@ fn sweep(t: &mut T, at: usize, peak: u8, sweeps: u8, open: bool) {
     bars[..n].fill(40);
     bars[at] = peak;
     let c = t.app.radio.centre;
-    t.live.mode = ModeLive::Scope { centre: c, bars, n: n as u8, sweeps, listen: 0, open };
+    t.live.mode = ModeLive::Scope {
+        centre: c,
+        bars,
+        n: n as u8,
+        sweeps,
+        listen: 0,
+        open,
+    };
     t.wait(100);
 }
 
@@ -69,7 +76,12 @@ fn recentre_while_listening() {
     let cur = sc(&t);
     let s = scope::recentre(&mut t.app, cur, ferrite_core::freq::mhz(146));
     assert!(matches!(s, Screen::Scope(x) if x.listen == 0));
-    assert!(t.cmds().iter().any(|c| matches!(c, RadioCmd::ScopeListen { freq: 0, .. })), "listening off");
+    assert!(
+        t.cmds()
+            .iter()
+            .any(|c| matches!(c, RadioCmd::ScopeListen { freq: 0, .. })),
+        "listening off"
+    );
 }
 
 /// SCOPE-10: the trigger set to listen: three sweeps over the line listen to the peak (BACK stops, in the
@@ -86,7 +98,10 @@ fn trigger_listens() {
     t.reads("hints \"PTT\" \"Talk\" \"BACK\" \"Stop\" \"OK\" \"Go\"");
     t.shows("60 bars \u{b7} 25k \u{b7} 10.0 ms \u{b7} Mon"); // the trigger named in the info line, all of it shown
     t.hides("Monitor");
-    assert!(t.px(50, 162, ferrite_ui::gfx::RED) > 0, "the trigger line and the bar over it red");
+    assert!(
+        t.px(50, 162, ferrite_ui::gfx::RED) > 0,
+        "the trigger line and the bar over it red"
+    );
     sweep(&mut t, 7, 120, 4, true);
     assert!(sc(&t).heard);
     sweep(&mut t, 7, 120, 5, false);
@@ -115,15 +130,25 @@ fn waterfall_rows() {
     assert!(t.px(184, 220, scope::heat(40)) > 0, "the noise's colour");
     assert!(t.px(184, 220, scope::heat(200)) > 0, "the peak's colour");
     sweep(&mut t, 3, 200, 2, false);
-    let colours: std::collections::BTreeSet<u16> = (0..=255u8).step_by(8).map(scope::heat).collect();
-    assert!(colours.len() >= 5, "dark blue through teal and green to amber: {colours:?}");
+    let colours: std::collections::BTreeSet<u16> =
+        (0..=255u8).step_by(8).map(scope::heat).collect();
+    assert!(
+        colours.len() >= 5,
+        "dark blue through teal and green to amber: {colours:?}"
+    );
 }
 
 /// SCOPE-2: the step label, short: hundreds of kHz in M, fractions kept.
 #[test]
 fn step_labels() {
     let mut b = Buf::<40>::new();
-    for (f, want) in [(140_000u32, "1.4M"), (100_000, "1M"), (1_250, "12.5k"), (80_000, "800k"), (125, "1.25k")] {
+    for (f, want) in [
+        (140_000u32, "1.4M"),
+        (100_000, "1M"),
+        (1_250, "12.5k"),
+        (80_000, "800k"),
+        (125, "1.25k"),
+    ] {
         b.clear();
         scope::khz(f, &mut b);
         assert_eq!(b.as_bytes(), want.as_bytes(), "{f}");

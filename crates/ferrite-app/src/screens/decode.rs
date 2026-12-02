@@ -1,6 +1,3 @@
-
-
-
 //! DEC-20 (local build, Nov 23, 2026): the Sondes screen (MENU 0 3 9): one slot on top (the active one: its letter,
 //! frequency and S-meter), the page under it for what the decoder chosen with ◀▶ hears: RS41 radiosondes (SONDE-1
 //! to SONDE-13), or SSTV pictures. 0.9.8 (the owner, Nov 27, 2026): ACARS and POCSAG are Ferrite's own now (MENU 0
@@ -11,7 +8,6 @@
 
 use super::lists::*;
 use super::shared::{Mix, ARROWS_LR, R_ROW};
-use ferrite_ui::gfx::Gfx;
 use super::{Cx, Hints, View};
 use crate::chan::ChannelStore;
 use crate::data::Src;
@@ -19,6 +15,7 @@ use crate::keys::{KeyEvent, Press};
 use crate::{App, Screen};
 use ferrite_core::freq::Freq10;
 use ferrite_core::keys::Key;
+use ferrite_ui::gfx::Gfx;
 use ferrite_ui::panel::Panel;
 use ferrite_ui::text::Buf;
 use ufmt::uwrite;
@@ -36,7 +33,10 @@ pub const SONDE: u8 = 0;
 pub const FLEX: u8 = 2;
 /// SONDE-1: where hold OK goes in 400-406 MHz (FM): the last sonde heard first, then these.
 /// The owner's (Nov 25, 2026): Trappes' M10/M20 near 401.000 MHz and 404.000 at the end (heard there, not read).
-pub const SONDE_GROUP: [Freq10; 9] = [40_270_000, 40_300_000, 40_370_000, 40_410_000, 40_450_000, 40_510_000, 40_530_000, 40_100_000, 40_400_000];
+pub const SONDE_GROUP: [Freq10; 9] = [
+    40_270_000, 40_300_000, 40_370_000, 40_410_000, 40_450_000, 40_510_000, 40_530_000, 40_100_000,
+    40_400_000,
+];
 
 /// SONDE-1: what the Sondes page shows: the last frame read (and when, the app's ms), its frequency, the frames
 /// read since the page opened, and the modem's frames that didn't read.
@@ -89,7 +89,11 @@ impl App {
 
     /// SONDE-5: what the Radio task is told: 0 off, else 1 + the set-up tried.
     pub fn sonde_cmd(&self) -> u8 {
-        if self.sonde_wanted() && self.sonde.kind == 0 { 1 + self.sonde.variant } else { 0 }
+        if self.sonde_wanted() && self.sonde.kind == 0 {
+            1 + self.sonde.variant
+        } else {
+            0
+        }
     }
 
     /// SONDE-5: the modem's counts since the page opened (the firmware's, for the page).
@@ -106,7 +110,10 @@ impl App {
     /// SONDE-7: the active slot's squelch held open while the page is up (the audio decoder needs the audio whatever
     /// the squelch says), back as the user had it after.
     pub fn sonde_monitor(&self, on: bool) -> ferrite_core::msg::RadioCmd {
-        ferrite_core::msg::RadioCmd::Monitor { slot: self.active, on: on || self.monitor & 1 << self.active != 0 }
+        ferrite_core::msg::RadioCmd::Monitor {
+            slot: self.active,
+            on: on || self.monitor & 1 << self.active != 0,
+        }
     }
 
     /// SONDE-7: the audio decoder's frames since the page opened.
@@ -122,7 +129,10 @@ impl App {
             return None;
         }
         // SONDE-7: the audio decoder's frames come in the modem's order, without the frequency
-        let lsb = r.variant != ferrite_core::sonde::AUDIO && ferrite_core::sonde::VARIANTS[r.variant as usize % ferrite_core::sonde::VARIANTS.len()].2;
+        let lsb = r.variant != ferrite_core::sonde::AUDIO
+            && ferrite_core::sonde::VARIANTS
+                [r.variant as usize % ferrite_core::sonde::VARIANTS.len()]
+            .2;
         let mut r = *r;
         if r.freq == 0 {
             r.freq = self.slots[self.active as usize].freq();
@@ -140,10 +150,18 @@ impl App {
             None if new => None,
             None => self.sonde.temp,
         };
-        let (mut top, mut burst, mut logged) = if new { (i32::MIN, false, 0) } else { (self.sonde.top, self.sonde.burst, self.sonde.logged) };
+        let (mut top, mut burst, mut logged) = if new {
+            (i32::MIN, false, 0)
+        } else {
+            (self.sonde.top, self.sonde.burst, self.sonde.logged)
+        };
         let mut log = None;
         if f.pos {
-            let fell = !burst && top != i32::MIN && f.climb_cms < -300 && f.alt_m < top - 100 && top > 3000;
+            let fell = !burst
+                && top != i32::MIN
+                && f.climb_cms < -300
+                && f.alt_m < top - 100
+                && top > 3000;
             top = top.max(f.alt_m);
             let due = logged == 0 || self.now.wrapping_sub(logged) >= 30_000;
             if fell || due {
@@ -157,7 +175,13 @@ impl App {
                     let _ = uwrite!(body, "{} m, falling", top);
                     self.show_popup(b"Sonde burst", body.as_bytes());
                 } else {
-                    let _ = uwrite!(text, "{} {}.{} m/s", if c < 0 { "Down" } else { "Up" }, c.abs() / 100, c.abs() % 100 / 10);
+                    let _ = uwrite!(
+                        text,
+                        "{} {}.{} m/s",
+                        if c < 0 { "Down" } else { "Up" },
+                        c.abs() / 100,
+                        c.abs() % 100 / 10
+                    );
                 }
                 log = Some(crate::data::Event {
                     src: Src::Sonde,
@@ -168,19 +192,32 @@ impl App {
                     id: f.frame as u32,
                     x: f.alt_m.clamp(0, 65_535) as u16,
                     y: f.climb_cms as u16,
-                    pos: Some(crate::data::Pos { lat: f.lat_e7, lon: f.lon_e7 }),
+                    pos: Some(crate::data::Pos {
+                        lat: f.lat_e7,
+                        lon: f.lon_e7,
+                    }),
                     name: Buf::from(&f.serial[..]),
                     text: Buf::from(text.as_bytes()),
                 });
             }
         }
-        self.sonde = SondeView { fix: Some(f), at: self.now, freq: r.freq, count: self.sonde.count.wrapping_add(1), cal, temp, top, burst, logged, ..self.sonde };
+        self.sonde = SondeView {
+            fix: Some(f),
+            at: self.now,
+            freq: r.freq,
+            count: self.sonde.count.wrapping_add(1),
+            cal,
+            temp,
+            top,
+            burst,
+            logged,
+            ..self.sonde
+        };
         if new {
             self.show_toast(b"RS41", &f.serial, false);
         }
         log
     }
-
 }
 
 /// The first list row under the slot's block (two rows tall).
@@ -215,8 +252,14 @@ impl View for Decode {
         let _ = store;
         match (e.key, e.press) {
             (Key::Left | Key::Right, Short | Repeat) => {
-                let d = if e.key == Key::Right { 1 } else { MODES.len() as u8 - 1 };
-                app.screen = Screen::Decode(Decode { mode: (self.mode + d) % MODES.len() as u8 });
+                let d = if e.key == Key::Right {
+                    1
+                } else {
+                    MODES.len() as u8 - 1
+                };
+                app.screen = Screen::Decode(Decode {
+                    mode: (self.mode + d) % MODES.len() as u8,
+                });
             }
             // SSTV: Ferrite's own SSTV screen (0 3 7, chapter 27a) receives and sends; OK opens it, hold OK tunes the
             // active slot to the ISS's SSTV downlink first
@@ -229,10 +272,18 @@ impl View for Decode {
             // SONDE-6: ▲▼ the sonde type
             (Key::Up | Key::Down, Short) if self.mode == SONDE => {
                 let n = SONDE_TYPES.len() as u8;
-                let k = if e.key == Key::Up { (app.sonde.kind + n - 1) % n } else { (app.sonde.kind + 1) % n };
+                let k = if e.key == Key::Up {
+                    (app.sonde.kind + n - 1) % n
+                } else {
+                    (app.sonde.kind + 1) % n
+                };
                 app.sonde.kind = k;
                 let (name, why) = SONDE_TYPES[k as usize];
-                app.show_toast(name.as_bytes(), if why.is_empty() { b"read here" } else { why }, false);
+                app.show_toast(
+                    name.as_bytes(),
+                    if why.is_empty() { b"read here" } else { why },
+                    false,
+                );
             }
             // SONDE-5: * the modem's next set-up (bit order, bandwidth), the counts from zero
             (Key::Star, Short) if self.mode == SONDE => {
@@ -262,7 +313,9 @@ impl View for Decode {
                         SONDE_GROUP.len()
                     }
                 };
-                let at = list[..n].iter().position(|&f| app.slots[a].vfo_mode && app.slots[a].vfo == f);
+                let at = list[..n]
+                    .iter()
+                    .position(|&f| app.slots[a].vfo_mode && app.slots[a].vfo == f);
                 let f = list[at.map_or(0, |i| (i + 1) % n)];
                 super::entry::tune_vfo(app, app.active, f);
                 let s = &mut app.slots[a];
@@ -271,7 +324,12 @@ impl View for Decode {
                     app.send_slot(a as u8);
                 }
                 let mut t = Buf::<16>::new();
-                let _ = uwrite!(t, "{}.{}", f / 100_000, ferrite_ui::text::Zero(f % 100_000 / 100, 3));
+                let _ = uwrite!(
+                    t,
+                    "{}.{}",
+                    f / 100_000,
+                    ferrite_ui::text::Zero(f % 100_000 / 100, 3)
+                );
                 app.show_toast(b"Sondes", t.as_bytes(), false);
             }
             (Key::Exit, Short) => app.back(),
@@ -286,7 +344,15 @@ impl View for Decode {
         let freq = app.shown_freq(a as u8, cx.live);
         let lit = ferrite_ui::widgets::meter_level(lv.rssi);
         app.page(lcd, self.mode);
-        if !app.gate((self, data.version(), freq, lit, lv.squelch_open, app.slots[a].vfo_mode, (self.mode == SONDE).then_some((app.sonde, app.now / 1000)))) {
+        if !app.gate((
+            self,
+            data.version(),
+            freq,
+            lit,
+            lv.squelch_open,
+            app.slots[a].vfo_mode,
+            (self.mode == SONDE).then_some((app.sonde, app.now / 1000)),
+        )) {
             return;
         }
         // the head: the slot and the decoder (and whether it is on)
@@ -296,7 +362,11 @@ impl View for Decode {
         let mut r = Buf::<24>::new();
         let _ = uwrite!(r, "{}", MODES[self.mode as usize % MODES.len()]);
         if self.mode == SONDE {
-            let _ = uwrite!(r, " {}", SONDE_TYPES[app.sonde.kind as usize % SONDE_TYPES.len()].0);
+            let _ = uwrite!(
+                r,
+                " {}",
+                SONDE_TYPES[app.sonde.kind as usize % SONDE_TYPES.len()].0
+            );
         }
         app.list_head(lcd, l.as_bytes(), r.as_bytes());
         // the one slot, big: its frequency, and the S-meter under it (DEC-20)
@@ -311,28 +381,55 @@ impl View for Decode {
                 lcd.fill(0, y + h - 1, 240, 1, BG);
             }
             if app.dirty(R_ROW + 1, Mix::new().h(&freq).get()) {
-                ferrite_ui::widgets::freq_centred(lcd, 8, 232, y + 34, freq, &ferrite_ui::assets::DIG_28, &ferrite_ui::assets::UI_15B, TEXT, SUB, SURFACE);
+                ferrite_ui::widgets::freq_centred(
+                    lcd,
+                    8,
+                    232,
+                    y + 34,
+                    freq,
+                    &ferrite_ui::assets::DIG_28,
+                    &ferrite_ui::assets::UI_15B,
+                    TEXT,
+                    SUB,
+                    SURFACE,
+                );
             }
             if app.dirty(R_ROW + METER_ROW, Mix::new().h(&lit).h(&open).get()) {
-                ferrite_ui::widgets::meter(lcd, 20, y + 46, None, lit, if open { GREEN } else { DIM }, SURFACE);
+                ferrite_ui::widgets::meter(
+                    lcd,
+                    20,
+                    y + 46,
+                    None,
+                    lit,
+                    if open { GREEN } else { DIM },
+                    SURFACE,
+                );
             }
         }
         if self.mode == SSTV {
-    app.empty(lcd, b"SSTV: Ferrite's own screen", b"OK: open; hold OK: ISS 145.800");
-    return;
-}
+            app.empty(
+                lcd,
+                b"SSTV: Ferrite's own screen",
+                b"OK: open; hold OK: ISS 145.800",
+            );
+            return;
+        }
 
-if self.mode == FLEX {
-    app.empty(lcd, b"FLEX pager decoder", b"Experimental");
-    return;
-}
+        if self.mode == FLEX {
+            app.empty(lcd, b"FLEX pager decoder", b"Experimental");
+            return;
+        }
 
-sonde_page(app, lcd, data, freq);
+        sonde_page(app, lcd, data, freq);
     }
 
     fn hints(self, _app: &App) -> Hints {
         if self.mode == SONDE {
-            Hints::new(&[(super::shared::ARROWS_UD, "Type"), ("*", "Modem"), ("Hold OK", "Next")])
+            Hints::new(&[
+                (super::shared::ARROWS_UD, "Type"),
+                ("*", "Modem"),
+                ("Hold OK", "Next"),
+            ])
         } else {
             Hints::new(&[(ARROWS_LR, "Mode"), ("Hold OK", "ISS"), ("BACK", "Back")])
         }
@@ -350,13 +447,30 @@ fn sonde_page(app: &mut App, lcd: &mut impl Panel, data: &dyn crate::data::Data,
         let _ = uwrite!(r, "{} s", age.min(999));
         match v.temp {
             Some(t) => {
-                let _ = uwrite!(sub, "{}{}.{}\u{b0}C \u{b7} frame {}", if t < 0 { "-" } else { "" }, t.abs() / 10, t.abs() % 10, f.frame);
+                let _ = uwrite!(
+                    sub,
+                    "{}{}.{}\u{b0}C \u{b7} frame {}",
+                    if t < 0 { "-" } else { "" },
+                    t.abs() / 10,
+                    t.abs() % 10,
+                    f.frame
+                );
             }
             None => {
                 let _ = uwrite!(sub, "T soon \u{b7} frame {}", f.frame);
             }
         }
-        app.row2(lcd, row, &Row2 { tag: b"RS41", title: t.as_bytes(), right: r.as_bytes(), sub: sub.as_bytes(), ..Default::default() });
+        app.row2(
+            lcd,
+            row,
+            &Row2 {
+                tag: b"RS41",
+                title: t.as_bytes(),
+                right: r.as_bytes(),
+                sub: sub.as_bytes(),
+                ..Default::default()
+            },
+        );
         row += 1;
         if f.pos {
             let (mut t, mut r, mut sub) = (Buf::<20>::new(), Buf::<12>::new(), Buf::<40>::new());
@@ -381,9 +495,22 @@ fn sonde_page(app: &mut App, lcd: &mut impl Panel, data: &dyn crate::data::Data,
                 ferrite_ui::text::Zero((lon.abs() % 10_000_000 / 100) as u32, 5),
                 if lon < 0 { "W" } else { "E" }
             );
-            app.row2(lcd, row, &Row2 { tag: b"Pos", title: t.as_bytes(), right: r.as_bytes(), sub: sub.as_bytes(), ..Default::default() });
+            app.row2(
+                lcd,
+                row,
+                &Row2 {
+                    tag: b"Pos",
+                    title: t.as_bytes(),
+                    right: r.as_bytes(),
+                    sub: sub.as_bytes(),
+                    ..Default::default()
+                },
+            );
             row += 1;
-            let here = data.fix().map(|x| x.pos).or_else(|| app.set.fixed_on.then_some(app.set.fixed));
+            let here = data
+                .fix()
+                .map(|x| x.pos)
+                .or_else(|| app.set.fixed_on.then_some(app.set.fixed));
             let (mut t, mut r, mut sub) = (Buf::<20>::new(), Buf::<12>::new(), Buf::<40>::new());
             match here {
                 Some(h) => {
@@ -396,8 +523,24 @@ fn sonde_page(app: &mut App, lcd: &mut impl Panel, data: &dyn crate::data::Data,
                 None => t.set(b"No position here"),
             }
             let sp = f.speed_cms as u32 * 36 / 1000; // km/h
-            let _ = uwrite!(sub, "{} km/h to {}\u{b0} \u{b7} {} sats", sp, f.course, f.sats);
-            app.row2(lcd, row, &Row2 { tag: b"Dist", title: t.as_bytes(), right: r.as_bytes(), sub: sub.as_bytes(), ..Default::default() });
+            let _ = uwrite!(
+                sub,
+                "{} km/h to {}\u{b0} \u{b7} {} sats",
+                sp,
+                f.course,
+                f.sats
+            );
+            app.row2(
+                lcd,
+                row,
+                &Row2 {
+                    tag: b"Dist",
+                    title: t.as_bytes(),
+                    right: r.as_bytes(),
+                    sub: sub.as_bytes(),
+                    ..Default::default()
+                },
+            );
             row += 1;
         }
     }
@@ -411,10 +554,21 @@ fn sonde_page(app: &mut App, lcd: &mut impl Panel, data: &dyn crate::data::Data,
         } else if ferrite_core::sonde::BAND.contains(&freq) {
             // SONDE-5: the modem's set-up and what it did (the field test: syncs found, frames done, read)
             let mut l = Buf::<40>::new();
-            let _ = uwrite!(l, "Audio {} \u{b7} modem {} {}/{}", v.audio, (b'A' + v.variant) as char, v.syncs, v.dones);
+            let _ = uwrite!(
+                l,
+                "Audio {} \u{b7} modem {} {}/{}",
+                v.audio,
+                (b'A' + v.variant) as char,
+                v.syncs,
+                v.dones
+            );
             app.empty(lcd, b"Listening for RS41 sondes", l.as_bytes());
         } else {
-            app.empty(lcd, b"Not in 400-406 MHz", b"Hold OK: 402.700, then the next");
+            app.empty(
+                lcd,
+                b"Not in 400-406 MHz",
+                b"Hold OK: 402.700, then the next",
+            );
         }
     }
 }

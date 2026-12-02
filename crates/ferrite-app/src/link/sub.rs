@@ -11,7 +11,9 @@
 //!   `HELLO`, a new connection) or when the session has sent nothing for [`ev::QUIET_MS`].
 
 use super::{Out, Session, Window};
-use crate::aprs::{path_ok, region_freq, AprsCfg, BEACON_MODES, COMMENT_LEN, CUSTOM_LEN, F_MAX, F_MIN};
+use crate::aprs::{
+    path_ok, region_freq, AprsCfg, BEACON_MODES, COMMENT_LEN, CUSTOM_LEN, F_MAX, F_MIN,
+};
 use crate::chan::ChannelStore;
 use crate::data::{Draft, Message, MsgState, Op, Station};
 use crate::persist::Sink as PSink;
@@ -34,7 +36,8 @@ pub const APRS_REC: usize = APRS_RETRIES_AT + 1;
 /// APRS-13.6: message retries (0 off - 4), after the text rate. A record without it keeps the radio's.
 pub const APRS_RETRIES_AT: usize = APRS_TEXT_AT + 1;
 /// APRS-50.1: where the beacon text rate is in the record (the record before it ends here).
-pub const APRS_TEXT_AT: usize = APRS_REPLY_AT + 1 + crate::aprs::REPLY_TO_LEN + crate::aprs::REPLY_TEXT_LEN;
+pub const APRS_TEXT_AT: usize =
+    APRS_REPLY_AT + 1 + crate::aprs::REPLY_TO_LEN + crate::aprs::REPLY_TEXT_LEN;
 /// APRS-57: where auto reply starts in the record: its byte (bit 0 on, bits 4-5 the delay), the pattern (9, zero-
 /// padded), the reply (45, zero-padded). The record before it (protocol 4, decision 347) ends here.
 pub const APRS_REPLY_AT: usize = APRS_V1 + 4 + COMMENT_LEN + 3;
@@ -85,7 +88,31 @@ pub struct Sub {
 
 impl Sub {
     pub const fn new() -> Self {
-        Sub { mask: 0, gap_ms: 0, budget: 0, at: 0, seq: 0, ver: 0, dirty: false, heard: 0, msgs: [(0, 0); WATCHED], msgs_n: 0, log: 0, ui_at: 0, ui_frames: 0, ui_input: 0, ui_more: false, ui_start: false, texts: false, state: [0; 4], state_at: 0, state_all: false, lists: [0; 3], lists_seen: [0; 3], lists_at: 0 }
+        Sub {
+            mask: 0,
+            gap_ms: 0,
+            budget: 0,
+            at: 0,
+            seq: 0,
+            ver: 0,
+            dirty: false,
+            heard: 0,
+            msgs: [(0, 0); WATCHED],
+            msgs_n: 0,
+            log: 0,
+            ui_at: 0,
+            ui_frames: 0,
+            ui_input: 0,
+            ui_more: false,
+            ui_start: false,
+            texts: false,
+            state: [0; 4],
+            state_at: 0,
+            state_all: false,
+            lists: [0; 3],
+            lists_seen: [0; 3],
+            lists_at: 0,
+        }
     }
 }
 
@@ -110,7 +137,10 @@ fn state_byte(s: MsgState) -> (u8, u8) {
 
 /// Who and what a message is (not its state): what tells one message from another in the watched ones.
 fn msg_id(m: &Message) -> u16 {
-    let h = fnv(fnv(fnv(FNV0, &[m.inbound as u8]), m.peer.as_bytes()), m.text.as_bytes());
+    let h = fnv(
+        fnv(fnv(FNV0, &[m.inbound as u8]), m.peer.as_bytes()),
+        m.text.as_bytes(),
+    );
     (h ^ h >> 16) as u16
 }
 
@@ -121,7 +151,10 @@ fn log_top(d: &dyn crate::data::Data) -> u32 {
 
 fn heard_sig(d: &dyn crate::data::Data) -> u32 {
     match d.station(0) {
-        Some(s) => fnv(fnv(FNV0, s.call.as_bytes()), &[s.times as u8, (s.times >> 8) as u8, d.stations() as u8]),
+        Some(s) => fnv(
+            fnv(FNV0, s.call.as_bytes()),
+            &[s.times as u8, (s.times >> 8) as u8, d.stations() as u8],
+        ),
         None => FNV0,
     }
 }
@@ -131,7 +164,10 @@ fn watched(d: &dyn crate::data::Data) -> ([(u16, u8); WATCHED], u16) {
     let mut w = [(0, 0); WATCHED];
     for (i, e) in w.iter_mut().enumerate() {
         if let Some(m) = d.message(i as u16) {
-            *e = (msg_id(&m), state_byte(m.state).0 | state_byte(m.state).1 << 4);
+            *e = (
+                msg_id(&m),
+                state_byte(m.state).0 | state_byte(m.state).1 << 4,
+            );
         }
     }
     (w, d.messages())
@@ -139,10 +175,28 @@ fn watched(d: &dyn crate::data::Data) -> ([(u16, u8); WATCHED], u16) {
 
 impl Session {
     /// `SUBSCRIBE` (LINK-46): the mask, then optionally the UI's least gap (100 ms units) and flags.
-    pub(super) fn subscribe<S: ChannelStore>(&mut self, st: &S, now: u32, p: &[u8], o: &mut Out) -> Status {
-        let Some(&mask) = p.first().filter(|&&m| m & !(ev::SUB_HEARD | ev::SUB_MSGS | ev::SUB_UI | ev::SUB_LOG | ev::SUB_STATE | ev::SUB_LISTS) == 0) else { return Status::BadArg };
+    pub(super) fn subscribe<S: ChannelStore>(
+        &mut self,
+        st: &S,
+        now: u32,
+        p: &[u8],
+        o: &mut Out,
+    ) -> Status {
+        let Some(&mask) = p.first().filter(|&&m| {
+            m & !(ev::SUB_HEARD
+                | ev::SUB_MSGS
+                | ev::SUB_UI
+                | ev::SUB_LOG
+                | ev::SUB_STATE
+                | ev::SUB_LISTS)
+                == 0
+        }) else {
+            return Status::BadArg;
+        };
         let texts = p.get(2).is_some_and(|f| f & ev::TEXTS != 0);
-        let renew = p.get(2).is_some_and(|f| f & ev::RENEW != 0) && mask == self.sub.mask && texts == self.sub.texts;
+        let renew = p.get(2).is_some_and(|f| f & ev::RENEW != 0)
+            && mask == self.sub.mask
+            && texts == self.sub.texts;
         let gap = match p.get(1) {
             Some(&g) if g > 0 => g as u32 * 100,
             _ if self.trusted => ev::UI_GAP_CABLE_MS,
@@ -152,7 +206,24 @@ impl Session {
             let d = st.data();
             let (msgs, msgs_n) = watched(d);
             let ui_start = mask & ev::SUB_UI != 0;
-            self.sub = Sub { mask, gap_ms: gap, at: now, seq: self.sub.seq, ver: d.version(), heard: heard_sig(d), msgs, msgs_n, log: log_top(d), ui_at: now, ui_start, texts, state_all: mask & ev::SUB_STATE != 0, lists: st.lists_versions(), lists_seen: st.lists_versions(), ..Sub::new() };
+            self.sub = Sub {
+                mask,
+                gap_ms: gap,
+                at: now,
+                seq: self.sub.seq,
+                ver: d.version(),
+                heard: heard_sig(d),
+                msgs,
+                msgs_n,
+                log: log_top(d),
+                ui_at: now,
+                ui_start,
+                texts,
+                state_all: mask & ev::SUB_STATE != 0,
+                lists: st.lists_versions(),
+                lists_seen: st.lists_versions(),
+                ..Sub::new()
+            };
         }
         self.sub.gap_ms = gap;
         o.put(&[mask, DICT_VERSION]);
@@ -177,12 +248,16 @@ impl Session {
 
     /// Events wait to go (the rest of a cut UI update, a message event, the whole state): poll again soon.
     pub fn events_waiting(&self) -> bool {
-        self.sub.mask != 0 && (self.sub.ui_more || self.sub.dirty || self.sub.ui_start || self.sub.state_all)
+        self.sub.mask != 0
+            && (self.sub.ui_more || self.sub.dirty || self.sub.ui_start || self.sub.state_all)
     }
 
     /// The subscription ends (a new `HELLO`, a new connection).
     pub(super) fn unsubscribe(&mut self) {
-        self.sub = Sub { seq: self.sub.seq, ..Sub::new() };
+        self.sub = Sub {
+            seq: self.sub.seq,
+            ..Sub::new()
+        };
     }
 
     /// Events due, pushed into `out` (LINK-46): at most one of each kind a call, within the rate cap, only while
@@ -190,7 +265,16 @@ impl Session {
     /// session has it.
     #[allow(clippy::too_many_arguments)]
     #[inline(never)] // its buffers in its own frame, not stacked on the session's answer (SBAR-23)
-    pub fn events<S: ChannelStore>(&mut self, app: &mut App, st: &S, dev: &Device, live: &LiveAll, now: u32, ui: Option<&mut Track>, out: &mut dyn Sink) {
+    pub fn events<S: ChannelStore>(
+        &mut self,
+        app: &mut App,
+        st: &S,
+        dev: &Device,
+        live: &LiveAll,
+        now: u32,
+        ui: Option<&mut Track>,
+        out: &mut dyn Sink,
+    ) {
         if self.sub.mask == 0 {
             return;
         }
@@ -198,7 +282,11 @@ impl Session {
             self.unsubscribe(); // the PC went quiet: events stop (LINK-46)
             return;
         }
-        let rate = ev::rate(self.by == crate::remote::BY_CABLE, self.fast, self.audio != 0) as i32;
+        let rate = ev::rate(
+            self.by == crate::remote::BY_CABLE,
+            self.fast,
+            self.audio != 0,
+        ) as i32;
         let dt = now.wrapping_sub(self.sub.at).min(10_000) as i32;
         self.sub.budget = (self.sub.budget + dt * rate).min(ev::BURST as i32 * 1000);
         self.sub.at = now;
@@ -248,8 +336,12 @@ impl Session {
             // urgent (100 ms) for a key or the knob, and for what changes within a second of one (a short press acts
             // when let go); else the gap, when something was redrawn (or every 5 s)
             let drawn = app.frames != s.ui_frames;
-            let urgent = app.last_input != s.ui_input || drawn && now.wrapping_sub(app.last_input) < 1000;
-            let due = s.ui_start || s.ui_more || urgent && since >= 100 || since >= s.gap_ms && (drawn || since >= 5000);
+            let urgent =
+                app.last_input != s.ui_input || drawn && now.wrapping_sub(app.last_input) < 1000;
+            let due = s.ui_start
+                || s.ui_more
+                || urgent && since >= 100
+                || since >= s.gap_ms && (drawn || since >= 5000);
             if !due || s.budget < 0 || out.room() < 2 * MAX_WIRE {
                 return; // a start waits too: the whole state goes at the next chance
             }
@@ -257,7 +349,8 @@ impl Session {
                 t.restart();
             }
             (self.sub.ui_start, self.sub.ui_more) = (false, false);
-            (self.sub.ui_at, self.sub.ui_frames, self.sub.ui_input) = (now, app.frames, app.last_input);
+            (self.sub.ui_at, self.sub.ui_frames, self.sub.ui_input) =
+                (now, app.frames, app.last_input);
             let mut p = [0u8; MAX_PAYLOAD];
             p[0] = ev::UI;
             let texts = self.sub.texts;
@@ -289,7 +382,11 @@ impl Session {
         // How many are new at the front: the count's growth if the rest lines up, else the least shift that does.
         let aligned = |k: usize| (k..WATCHED).all(|j| now[j].0 == prev[j - k].0 || j as u16 >= n);
         let grew = ((n - self.sub.msgs_n) as usize).min(WATCHED);
-        let k = if aligned(grew) { grew } else { (0..=WATCHED).find(|&k| aligned(k)).unwrap_or(WATCHED) };
+        let k = if aligned(grew) {
+            grew
+        } else {
+            (0..=WATCHED).find(|&k| aligned(k)).unwrap_or(WATCHED)
+        };
         let (kind, i) = if k > 0 {
             (ev::MSG, k - 1)
         } else if let Some(j) = (0..WATCHED.min(n as usize)).find(|&j| now[j].1 != prev[j].1) {
@@ -331,7 +428,9 @@ impl Session {
             return;
         }
         let i = (top - 1 - want) as u16;
-        let (Some(e), Some(seq)) = (d.event(i), d.event_seq(i)) else { return };
+        let (Some(e), Some(seq)) = (d.event(i), d.event_seq(i)) else {
+            return;
+        };
         let mut p = [0u8; MAX_PAYLOAD];
         let mut o = Out { a: &mut p, n: 0 };
         o.put(&[ev::LOG]);
@@ -356,7 +455,9 @@ impl Session {
         if v == self.sub.lists || now.wrapping_sub(self.sub.lists_at) < ev::LISTS_QUIET_MS {
             return;
         }
-        let Some(i) = (0..3).find(|&i| v[i] != self.sub.lists[i]) else { return };
+        let Some(i) = (0..3).find(|&i| v[i] != self.sub.lists[i]) else {
+            return;
+        };
         let mut p = [0u8; 6];
         p[0] = ev::LISTS;
         p[1] = [what::CHANNEL, what::ZONE, what::PRESET][i];
@@ -370,9 +471,19 @@ impl Session {
     /// LINK-67: the radio state's parts that changed since they were last sent, at most every UI gap (the whole
     /// record after a subscription).
     #[inline(never)]
-    fn state_event<S: ChannelStore>(&mut self, app: &App, st: &S, dev: &Device, live: &LiveAll, now: u32, out: &mut dyn Sink) {
+    fn state_event<S: ChannelStore>(
+        &mut self,
+        app: &App,
+        st: &S,
+        dev: &Device,
+        live: &LiveAll,
+        now: u32,
+        out: &mut dyn Sink,
+    ) {
         use ferrite_core::link::state as m;
-        if !self.sub.state_all && now.wrapping_sub(self.sub.state_at) < self.sub.gap_ms || self.sub.budget < 0 {
+        if !self.sub.state_all && now.wrapping_sub(self.sub.state_at) < self.sub.gap_ms
+            || self.sub.budget < 0
+        {
             return;
         }
         self.sub.state_at = now;
@@ -403,7 +514,9 @@ impl Session {
 
     fn emit(&mut self, payload: &[u8], out: &mut dyn Sink) -> bool {
         let mut w = [0u8; MAX_WIRE];
-        let Some(k) = wire::build(msg::EVENT, self.sub.seq, payload, &mut w) else { return false };
+        let Some(k) = wire::build(msg::EVENT, self.sub.seq, payload, &mut w) else {
+            return false;
+        };
         if out.room() < k + MAX_WIRE {
             return false;
         }
@@ -420,7 +533,8 @@ impl Session {
 /// (u32 s), times heard (u16), [lat, lon (i32, degrees x 1e7)], [course (u16, degrees), speed (u16, km/h)],
 /// [altitude (i32, m)], path (length, text: the digipeaters, the used one marked *), comment (length, text).
 pub(super) fn station(o: &mut Out, s: &Station) {
-    let flags = s.pos.is_some() as u8 | (s.course.is_some() as u8) << 1 | (s.alt_m.is_some() as u8) << 2;
+    let flags =
+        s.pos.is_some() as u8 | (s.course.is_some() as u8) << 1 | (s.alt_m.is_some() as u8) << 2;
     o.put(&[flags]);
     o.text(s.call.as_bytes());
     o.put(&[s.sym as u8]);
@@ -442,7 +556,18 @@ pub(super) fn station(o: &mut Out, s: &Station) {
 }
 
 fn station_len(s: &Station) -> usize {
-    1 + 1 + s.call.len() + 1 + 4 + 2 + if s.pos.is_some() { 8 } else { 0 } + if s.course.is_some() { 4 } else { 0 } + if s.alt_m.is_some() { 4 } else { 0 } + 1 + s.via.len() + 1 + s.comment.len()
+    1 + 1
+        + s.call.len()
+        + 1
+        + 4
+        + 2
+        + if s.pos.is_some() { 8 } else { 0 }
+        + if s.course.is_some() { 4 } else { 0 }
+        + if s.alt_m.is_some() { 4 } else { 0 }
+        + 1
+        + s.via.len()
+        + 1
+        + s.comment.len()
 }
 
 /// A message (LINK-44): flags (1 in, to us), state (0 unread, 1 read, 2 pending, 3 acked, 4 retrying, 5 failed,
@@ -477,8 +602,16 @@ pub(super) fn heard_at<S: ChannelStore>(st: &S, p: &[u8], o: &mut Out) -> (Statu
     };
     // LINK-70: the age from RAM (no stored row read for a station left out); a station whose age isn't known (from
     // before a restart, before GPS time dated it) is never within one
-    let within = |i: u16| max_s == 0 || d.station_ram(i).is_some_and(|s| s.ago_s != crate::data::AGO_UNKNOWN && s.ago_s <= max_s);
-    let n = if max_s == 0 { all } else { (0..all).filter(|&i| within(i)).count() as u16 };
+    let within = |i: u16| {
+        max_s == 0
+            || d.station_ram(i)
+                .is_some_and(|s| s.ago_s != crate::data::AGO_UNKNOWN && s.ago_s <= max_s)
+    };
+    let n = if max_s == 0 {
+        all
+    } else {
+        (0..all).filter(|&i| within(i)).count() as u16
+    };
     o.put(&[n.min(255) as u8]);
     let from = p.first().copied().unwrap_or(0) as u16;
     let (mut k, mut i) = (0u16, 0u16); // k: the index among those within; i: in the whole list
@@ -531,7 +664,13 @@ pub(super) fn msgs_at<S: ChannelStore>(st: &S, p: &[u8], o: &mut Out) -> (Status
 /// store's `Send`, APRS-13's tries), the radio's own draft kept. Every transmission it makes follows the radio's
 /// rules (APRS-7, chapter 15; Dry TX as set). The answer: 1 if APRS mode is on (it goes at the APRS task's next
 /// turn), 0 if it waits for APRS mode (APRS-22).
-pub(super) fn msg_send<S: ChannelStore>(app: &mut App, st: &S, dev: &Device, p: &[u8], o: &mut Out) -> Status {
+pub(super) fn msg_send<S: ChannelStore>(
+    app: &mut App,
+    st: &S,
+    dev: &Device,
+    p: &[u8],
+    o: &mut Out,
+) -> Status {
     let mut r = p;
     let mut field = || -> Option<&[u8]> {
         let (&n, rest) = r.split_first()?;
@@ -539,7 +678,9 @@ pub(super) fn msg_send<S: ChannelStore>(app: &mut App, st: &S, dev: &Device, p: 
         r = &rest[n as usize..];
         Some(t)
     };
-    let (Some(to), Some(text)) = (field(), field()) else { return Status::BadArg };
+    let (Some(to), Some(text)) = (field(), field()) else {
+        return Status::BadArg;
+    };
     if !r.is_empty() {
         return Status::BadArg;
     }
@@ -554,21 +695,38 @@ pub(super) fn msg_send<S: ChannelStore>(app: &mut App, st: &S, dev: &Device, p: 
     if d.callsign().is_none() {
         return invalid(o, "No callsign: MENU 0 8 6 1"); // APRS-8
     }
-    if !d.callsign().is_some_and(|c| crate::data::ax25_call_ok(c.as_bytes())) {
+    if !d
+        .callsign()
+        .is_some_and(|c| crate::data::ax25_call_ok(c.as_bytes()))
+    {
         return invalid(o, "Callsign over 6: APRS can't carry it"); // SETUP-13.1
     }
     let mut call = Buf::<9>::new();
     for &c in to {
         call.push(&[c.to_ascii_uppercase()]);
     }
-    if to.is_empty() || to.len() > 9 || !call.as_bytes().iter().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == b'-') {
+    if to.is_empty()
+        || to.len() > 9
+        || !call
+            .as_bytes()
+            .iter()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == b'-')
+    {
         return invalid(o, "to: 1-9 capitals, digits and -");
     }
-    if text.is_empty() || text.len() > 67 || !text.iter().all(|&c| (0x20..0x7F).contains(&c) && !b"|~{".contains(&c)) {
+    if text.is_empty()
+        || text.len() > 67
+        || !text
+            .iter()
+            .all(|&c| (0x20..0x7F).contains(&c) && !b"|~{".contains(&c))
+    {
         return invalid(o, "message: 1-67 printable characters, no | ~ {");
     }
     let keep = d.draft();
-    let sent = d.request(Op::Draft(Draft { to: call, text: Buf::from(text) })) && d.request(Op::Send);
+    let sent = d.request(Op::Draft(Draft {
+        to: call,
+        text: Buf::from(text),
+    })) && d.request(Op::Send);
     d.request(Op::Draft(keep)); // the radio's own draft, as it was
     if !sent {
         return Status::Busy; // the queue is full: try again shortly
@@ -581,14 +739,25 @@ pub(super) fn msg_send<S: ChannelStore>(app: &mut App, st: &S, dev: &Device, p: 
 /// `MSG_STOP` (LINK-49): to and the text, as `MSG_SEND`'s; the newest of our messages to that station with that text
 /// still being tried stops, as the radio's own Stop sending does (APRS-13.1). `invalid` when none is being tried.
 pub(super) fn msg_stop<S: ChannelStore>(st: &S, p: &[u8], o: &mut Out) -> Status {
-    let Some((&n, rest)) = p.split_first() else { return Status::BadArg };
-    let Some(to) = rest.get(..n as usize) else { return Status::BadArg };
-    let Some((&m, rest)) = rest[n as usize..].split_first() else { return Status::BadArg };
-    let Some(text) = rest.get(..m as usize).filter(|_| rest.len() == m as usize) else { return Status::BadArg };
+    let Some((&n, rest)) = p.split_first() else {
+        return Status::BadArg;
+    };
+    let Some(to) = rest.get(..n as usize) else {
+        return Status::BadArg;
+    };
+    let Some((&m, rest)) = rest[n as usize..].split_first() else {
+        return Status::BadArg;
+    };
+    let Some(text) = rest.get(..m as usize).filter(|_| rest.len() == m as usize) else {
+        return Status::BadArg;
+    };
     let d = st.data();
     let open = (0..d.messages()).find(|&i| {
         d.message(i).is_some_and(|x| {
-            !x.inbound && matches!(x.state, MsgState::Pending | MsgState::Retrying(_)) && x.peer.as_bytes().eq_ignore_ascii_case(to) && x.text.as_bytes() == text
+            !x.inbound
+                && matches!(x.state, MsgState::Pending | MsgState::Retrying(_))
+                && x.peer.as_bytes().eq_ignore_ascii_case(to)
+                && x.text.as_bytes() == text
         })
     });
     match open {
@@ -604,14 +773,28 @@ pub(super) fn msg_stop<S: ChannelStore>(st: &S, p: &[u8], o: &mut Out) -> Status
 /// `MSG_DELETE` (LINK-52): flags (1: one to us), the station and the text as `MSG_STOP`'s; the newest message that
 /// way with that station and text goes, as the radio's own Delete message does (APRS-46.1). `invalid` when none.
 pub(super) fn msg_delete<S: ChannelStore>(st: &S, p: &[u8], o: &mut Out) -> Status {
-    let Some((&flags, p)) = p.split_first() else { return Status::BadArg };
-    let Some((&n, rest)) = p.split_first() else { return Status::BadArg };
-    let Some(peer) = rest.get(..n as usize) else { return Status::BadArg };
-    let Some((&m, rest)) = rest[n as usize..].split_first() else { return Status::BadArg };
-    let Some(text) = rest.get(..m as usize).filter(|_| rest.len() == m as usize) else { return Status::BadArg };
+    let Some((&flags, p)) = p.split_first() else {
+        return Status::BadArg;
+    };
+    let Some((&n, rest)) = p.split_first() else {
+        return Status::BadArg;
+    };
+    let Some(peer) = rest.get(..n as usize) else {
+        return Status::BadArg;
+    };
+    let Some((&m, rest)) = rest[n as usize..].split_first() else {
+        return Status::BadArg;
+    };
+    let Some(text) = rest.get(..m as usize).filter(|_| rest.len() == m as usize) else {
+        return Status::BadArg;
+    };
     let d = st.data();
     let found = (0..d.messages()).find(|&i| {
-        d.message(i).is_some_and(|x| x.inbound == (flags & 1 != 0) && x.peer.as_bytes().eq_ignore_ascii_case(peer) && x.text.as_bytes() == text)
+        d.message(i).is_some_and(|x| {
+            x.inbound == (flags & 1 != 0)
+                && x.peer.as_bytes().eq_ignore_ascii_case(peer)
+                && x.text.as_bytes() == text
+        })
     });
     match found {
         Some(i) if d.request(Op::DeleteMessage(i)) => Status::Ok,
@@ -629,7 +812,14 @@ pub(super) fn msg_delete<S: ChannelStore>(st: &S, p: &[u8], o: &mut Out) -> Stat
 pub(super) fn aprs_record(app: &App, w: &mut Window) {
     let c = app.aprs_cfg();
     w.put(&c.f5k.to_le_bytes());
-    w.put(&[c.beacon, c.power, c.path, c.digi, c.after_voice as u8, c.ssid]);
+    w.put(&[
+        c.beacon,
+        c.power,
+        c.path,
+        c.digi,
+        c.after_voice as u8,
+        c.ssid,
+    ]);
     w.put(&c.custom);
     w.put(&[c.fx25, c.sound, c.symbol, c.txdelay, c.tx_level]);
     w.put(&c.comment);
@@ -645,7 +835,13 @@ pub(super) fn aprs_record(app: &App, w: &mut Window) {
 /// it (written back at the next tick, slot C retuned when it is the APRS slot). Nothing changes if any value is
 /// refused.
 pub(super) fn aprs_apply(app: &mut App, rec: &[u8], o: &mut Out) -> Status {
-    if rec.len() != APRS_REC && rec.len() != APRS_RETRIES_AT && rec.len() != APRS_TEXT_AT && rec.len() != APRS_REPLY_AT && rec.len() != APRS_V1 && rec.len() != APRS_V1 - 1 {
+    if rec.len() != APRS_REC
+        && rec.len() != APRS_RETRIES_AT
+        && rec.len() != APRS_TEXT_AT
+        && rec.len() != APRS_REPLY_AT
+        && rec.len() != APRS_V1
+        && rec.len() != APRS_V1 - 1
+    {
         return Status::BadArg;
     }
     let invalid = |o: &mut Out, why: &str| {
@@ -658,7 +854,21 @@ pub(super) fn aprs_apply(app: &mut App, rec: &[u8], o: &mut Out) -> Status {
     if custom[n..].iter().any(|&b| b != 0) || n > 0 && !path_ok(&custom[..n]) {
         return invalid(o, "custom path: one or two entries like WIDE2-2");
     }
-    let mut c = AprsCfg { f5k: u16::from_le_bytes([rec[0], rec[1]]), beacon: rec[2], power: rec[3], path: rec[4], digi: rec[5], after_voice: rec[6] == 1, custom, ssid: rec[7], fx25: rec.get(8 + CUSTOM_LEN).copied().unwrap_or(app.aprs_cfg().fx25), ..*app.aprs_cfg() };
+    let mut c = AprsCfg {
+        f5k: u16::from_le_bytes([rec[0], rec[1]]),
+        beacon: rec[2],
+        power: rec[3],
+        path: rec[4],
+        digi: rec[5],
+        after_voice: rec[6] == 1,
+        custom,
+        ssid: rec[7],
+        fx25: rec
+            .get(8 + CUSTOM_LEN)
+            .copied()
+            .unwrap_or(app.aprs_cfg().fx25),
+        ..*app.aprs_cfg()
+    };
     if rec.len() >= APRS_REPLY_AT {
         let t = &rec[APRS_V1..APRS_REPLY_AT];
         let (head, tail) = t.split_at(4);
@@ -666,15 +876,25 @@ pub(super) fn aprs_apply(app: &mut App, rec: &[u8], o: &mut Out) -> Status {
         (c.sound, c.symbol, c.txdelay, c.tx_level) = (head[0], head[1], head[2], head[3]);
         c.comment.copy_from_slice(comment);
         (c.ambiguity, c.mic_e, c.telemetry) = (last[0], last[1], last[2] == 1);
-        let n = c.comment.iter().position(|&b| b == 0).unwrap_or(COMMENT_LEN);
+        let n = c
+            .comment
+            .iter()
+            .position(|&b| b == 0)
+            .unwrap_or(COMMENT_LEN);
         // As the menu and the terminal check them (APRS-6.1, APRS-47 - APRS-52, APRS-54).
-        if c.sound as usize >= ferrite_core::tonegen::CHIMES.len() || c.symbol as usize >= crate::aprs::SYMBOLS.len() {
+        if c.sound as usize >= ferrite_core::tonegen::CHIMES.len()
+            || c.symbol as usize >= crate::aprs::SYMBOLS.len()
+        {
             return invalid(o, "message sound or symbol out of range");
         }
-        if !(crate::aprs::TXDELAY_MIN..=crate::aprs::TXDELAY_MAX).contains(&c.txdelay) || c.tx_level > 2 {
+        if !(crate::aprs::TXDELAY_MIN..=crate::aprs::TXDELAY_MAX).contains(&c.txdelay)
+            || c.tx_level > 2
+        {
             return invalid(o, "TX delay: 10-100 (in 10 ms); TX level: 0-2");
         }
-        if c.comment[n..].iter().any(|&b| b != 0) || !c.comment[..n].iter().all(|&b| (b' '..=b'~').contains(&b)) {
+        if c.comment[n..].iter().any(|&b| b != 0)
+            || !c.comment[..n].iter().all(|&b| (b' '..=b'~').contains(&b))
+        {
             return invalid(o, "comment: up to 40 characters");
         }
         if c.ambiguity > 4 || c.mic_e as usize >= crate::aprs::MIC_E_NAMES.len() || last[2] > 1 {
@@ -705,7 +925,9 @@ pub(super) fn aprs_apply(app: &mut App, rec: &[u8], o: &mut Out) -> Status {
         if r[0] & !0x31 != 0 {
             return invalid(o, "auto reply: on/off and a delay of 0-3");
         }
-        if !field(to, &|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'-' || b == b'*') {
+        if !field(to, &|b| {
+            b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'-' || b == b'*'
+        }) {
             return invalid(o, "auto reply to: capitals, digits, - and *, up to 9");
         }
         if !field(text, &|b| (b' '..=b'~').contains(&b)) {
@@ -734,7 +956,10 @@ pub(super) fn aprs_apply(app: &mut App, rec: &[u8], o: &mut Out) -> Status {
         return invalid(o, "power or beacon after voice out of range");
     }
     if !c.path_ok(c.path) {
-        return invalid(o, "path: none, WIDE1-1, WIDE1-1,WIDE2-1, APRSAT, ARISS, or custom once set");
+        return invalid(
+            o,
+            "path: none, WIDE1-1, WIDE1-1,WIDE2-1, APRSAT, ARISS, or custom once set",
+        );
     }
     if c.digi & !0x73 != 0 || c.digi >> 4 & 7 > crate::aprs::DIGI_WAIT_MAX {
         return invalid(o, "digipeater out of range");

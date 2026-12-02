@@ -82,21 +82,36 @@ fn range_edges() {
     entry::open_setting(&mut t.app, FreqSet::RangeEnd(0));
     t.draw();
     t.shows("Range end, MHz");
-    t.shows(&String::from_utf8_lossy(ferrite_ui::widgets::freq3(p.end).as_bytes()));
+    t.shows(&String::from_utf8_lossy(
+        ferrite_ui::widgets::freq3(p.end).as_bytes(),
+    ));
     let f = p.start + 100_000;
     t.app.screen = Screen::Entry(Entry::with_freq(EntryFor::Setting(FreqSet::RangeEnd(0)), f));
     t.tap(Key::Menu);
     assert_eq!(t.s.preset(0).unwrap().end, f);
-    assert_eq!(FreqSet::RangeStart(0).set_setting(&mut t.app, f), Err("Not a setting: a range edge is in the store"));
+    assert_eq!(
+        FreqSet::RangeStart(0).set_setting(&mut t.app, f),
+        Err("Not a setting: a range edge is in the store")
+    );
     // A start under 64 MHz with the end above: refused.
-    t.app.open_screen(Screen::Entry(Entry::with_freq(EntryFor::Setting(FreqSet::RangeStart(0)), mhz(50))));
+    t.app.open_screen(Screen::Entry(Entry::with_freq(
+        EntryFor::Setting(FreqSet::RangeStart(0)),
+        mhz(50),
+    )));
     t.tap(Key::Menu);
-    assert_eq!(t.toast(), "Can't span 64 MHz / one side only", "the whole head, as the knob's (SCAN-14)");
+    assert_eq!(
+        t.toast(),
+        "Can't span 64 MHz / one side only",
+        "the whole head, as the knob's (SCAN-14)"
+    );
     // No preset 15.
     entry::open_setting(&mut t.app, FreqSet::RangeEnd(15));
     t.draw();
     t.shows("Now -");
-    t.app.screen = Screen::Entry(Entry::with_freq(EntryFor::Setting(FreqSet::RangeEnd(15)), mhz(150)));
+    t.app.screen = Screen::Entry(Entry::with_freq(
+        EntryFor::Setting(FreqSet::RangeEnd(15)),
+        mhz(150),
+    ));
     t.tap(Key::Menu);
     assert_eq!(t.toast(), "No preset / deleted meanwhile");
 }
@@ -124,7 +139,10 @@ fn channel_frequency_below_64() {
     let mut t = T::ready();
     let a = t.app.active;
     t.app.set_channel(a, 0, 0, &t.s);
-    t.app.open_screen(Screen::Entry(Entry::with_freq(EntryFor::ChannelFreq, mhz(29) + 60_000)));
+    t.app.open_screen(Screen::Entry(Entry::with_freq(
+        EntryFor::ChannelFreq,
+        mhz(29) + 60_000,
+    )));
     t.tap(Key::Menu);
     assert_eq!(t.toast(), "Below 64 MHz / save it in HF mode");
 }

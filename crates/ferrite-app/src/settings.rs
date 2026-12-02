@@ -67,8 +67,16 @@ impl<const N: usize> Text<N> {
 }
 
 /// Regions (0 9 4).
-pub const REGION_LIST: [&str; 8] =
-    ["United States", "Canada", "United Kingdom", "Europe", "Australia", "New Zealand", "Japan", "Other"];
+pub const REGION_LIST: [&str; 8] = [
+    "United States",
+    "Canada",
+    "United Kingdom",
+    "Europe",
+    "Australia",
+    "New Zealand",
+    "Japan",
+    "Other",
+];
 
 /// The regions as the lists show them: Canada first, then by name, Other last (Alex, Nov 9, 2026). Each entry is
 /// the stored value (1 + its index in [`REGION_LIST`]), so the order changes nothing saved.
@@ -86,8 +94,8 @@ pub fn region_row(region: u8) -> u8 {
 
 /// Time zones (0 6 5), in quarter hours: UTC-12 to +14 with the 30 and 45 minute offsets in use.
 pub const TIME_ZONES: [i8; 38] = [
-    -48, -44, -40, -38, -36, -32, -28, -24, -20, -16, -14, -12, -8, -4, 0, 4, 8, 12, 14, 16, 18, 20, 22, 23, 24,
-    26, 28, 32, 35, 36, 38, 40, 42, 44, 48, 51, 52, 56,
+    -48, -44, -40, -38, -36, -32, -28, -24, -20, -16, -14, -12, -8, -4, 0, 4, 8, 12, 14, 16, 18,
+    20, 22, 23, 24, 26, 28, 32, 35, 36, 38, 40, 42, 44, 48, 51, 52, 56,
 ];
 /// UTC until you set it (decided Oct 7, 2026): GPS gives UTC only, so no zone is guessed.
 pub const TZ_DEFAULT: u8 = 14;
@@ -102,15 +110,47 @@ pub const SCAN_PRIOS: u8 = 6;
 pub const UNITS: [&str; 3] = ["Metric", "Imperial", "Nautical"];
 /// LAY-1 (local build, the owner, Nov 25, 2026): Single + meter, one slot under a big S-meter, the last decoded
 /// message under it.
-pub const LAYOUTS: [&str; 4] = ["Watch", "Single + scope", "Watch + activity", "Single + meter"];
+pub const LAYOUTS: [&str; 4] = [
+    "Watch",
+    "Single + scope",
+    "Watch + activity",
+    "Single + meter",
+];
 /// 0 7 3 5 (local build): the Single + meter home's S-meter.
 /// 0 7 3 6 (local build): keyed from Single + meter.
 pub const TX_VIEWS: [&str; 3] = ["Full", "Mic", "Classic"];
-pub const METER_STYLES: [&str; 12] = ["Cream", "Black", "Blue bars", "Yellow", "Theme", "Theme bars", "VU white", "VU blue", "VU black", "Bar light", "Bar dark", "CB LED"];
+pub const METER_STYLES: [&str; 12] = [
+    "Cream",
+    "Black",
+    "Blue bars",
+    "Yellow",
+    "Theme",
+    "Theme bars",
+    "VU white",
+    "VU blue",
+    "VU black",
+    "Bar light",
+    "Bar dark",
+    "CB LED",
+];
 /// THM-1, THM-2 (local build): Yaesu and Kenwood after the four of 0.9.5, whose numbers stay as they were.
 /// THM-5 (local build, Nov 25, 2026): Yellow, Orange and the two LCDs after Kenwood.
 /// THM-6: Sky LCD (navy on sky blue, the AR-DV10's look) after them.
-pub const THEMES: [&str; 13] = ["Dark", "Daylight", "Marine", "Cyberpunk", "Yaesu", "Kenwood", "Yellow/black", "Orange", "Green LCD", "Orange LCD", "Sky LCD", "Graphite", "Emerald"];
+pub const THEMES: [&str; 13] = [
+    "Dark",
+    "Daylight",
+    "Marine",
+    "Cyberpunk",
+    "Yaesu",
+    "Kenwood",
+    "Yellow/black",
+    "Orange",
+    "Green LCD",
+    "Orange LCD",
+    "Sky LCD",
+    "Graphite",
+    "Emerald",
+];
 pub const PIN_MODES: [&str; 3] = ["Off", "At power on", "Power on + unlock"];
 pub const ON_OFF: [&str; 2] = ["Off", "On"];
 /// Power-on message (0 7 3 2): what the logo screen shows under the version (BOOT-9).
@@ -125,14 +165,11 @@ pub const KISS_PORTS: [&str; 3] = ["Off", "Cable", "Bluetooth"];
 /// for an app, on 0 5 8's port).
 /// 0 4 2 5 (DEC-23): the speeds the chip's modem receives.
 pub const PAGER_SPEEDS: [&str; 3] = ["512", "1200", "2400"];
-pub const FLEX_RATES: [&str; 5] =
-    ["Off", "Auto", "1600", "3200", "6400"];
+pub const FLEX_RATES: [&str; 5] = ["Off", "Auto", "1600", "3200", "6400"];
 
-pub const FLEX_FILTERS: [&str; 3] =
-    ["Off", "Addressed only", "All"];
+pub const FLEX_FILTERS: [&str; 3] = ["Off", "Addressed only", "All"];
 
-pub const FLEX_ALERTS: [&str; 3] =
-    ["Off", "Popup", "Popup+Beep"];
+pub const FLEX_ALERTS: [&str; 3] = ["Off", "Popup", "Popup+Beep"];
 /// 0 4 2 6 (local build): the pages' life, and its minutes (0: kept until the log's ring turns).
 pub const PAGE_TTLS: [&str; 5] = ["Off", "1 min", "5 min", "15 min", "30 min"];
 pub const PAGE_TTL_MIN: [u32; 5] = [0, 1, 5, 15, 30];
@@ -370,10 +407,10 @@ pub struct Settings {
     /// local build
     pub smeter_mix: bool,
     pub iss_auto: bool,
-     pub popup_s: u8,
-     pub auto_sat: u32,
+    pub popup_s: u8,
+    pub auto_sat: u32,
     pub auto_sstv: bool,
-     pub meter_style: u8,
+    pub meter_style: u8,
     pub tx_view: u8,
 
     /// ACARS-3 (on trial): the ACARS frequency, an index into [`crate::acars::FREQS`] (◀▶ on the ACARS screen), or
@@ -435,7 +472,14 @@ pub const TAIL_MODES: [&str; 4] = ["Off", "Receive", "Transmit", "Both"];
 /// 0 8 8 3's values (TONE-5).
 pub const TAIL_PHASES: [&str; 4] = ["55 Hz", "120\u{b0}", "180\u{b0}", "240\u{b0}"];
 /// 0 8 4's values (TONE-10), as `tonegen::END_TONES`.
-pub const END_TONE_NAMES: [&str; 6] = ["Off", "Beep", "Two-tone up", "Two-tone down", "Chirp", "Quindar"];
+pub const END_TONE_NAMES: [&str; 6] = [
+    "Off",
+    "Beep",
+    "Two-tone up",
+    "Two-tone down",
+    "Chirp",
+    "Quindar",
+];
 /// 0 8 6 2's values (VOX-12).
 pub const CW_ID_MODES: [&str; 3] = ["Off", "Every 10 min", "On unkey"];
 
@@ -496,7 +540,6 @@ impl Lock {
         LOCK_MODES[self as usize]
     }
 }
-
 
 /// 0 3 1 1's values (SCOPE-9).
 pub const SCOPE_BAR_COUNTS: [u8; 4] = [30, 60, 120, 240];
@@ -612,7 +655,7 @@ impl Settings {
         fixed_alt: 0,
         same_codes: [0; SAME_CODES],
         scope_bars: 1,
-        scope_step: 11, // 25 kHz
+        scope_step: 11,   // 25 kHz
         scope_dwell: 100, // 10 ms a point, stock's (V0.27 0x08023808: one 10 ms tick between tune and RSSI)
         scope_trig: 0,
         scope_line: 0,
@@ -700,7 +743,7 @@ impl Settings {
 
     pub fn sanitize(&mut self) {
         self.fixed = self.fixed.on_globe(); // GPS-3.2: a damaged or remote record's position kept on the globe
-        // Decision 386: 0 9 2 3's KISS (3) did what 0 5 8 on Cable does: a radio saved with it keeps KISS on the cable
+                                            // Decision 386: 0 9 2 3's KISS (3) did what 0 5 8 on Cable does: a radio saved with it keeps KISS on the cable
         if self.cable_port == 3 {
             (self.cable_port, self.kiss_port) = (0, 1);
         }
@@ -785,12 +828,21 @@ impl Settings {
     }
 
     pub fn brightness(&self) -> u8 {
-        (if self.theme == NIGHT_RED { self.brightness_night } else { self.brightness }).clamp(1, 10)
+        (if self.theme == NIGHT_RED {
+            self.brightness_night
+        } else {
+            self.brightness
+        })
+        .clamp(1, 10)
     }
 
     /// 0 7 4 2 for the theme in use.
     pub fn brightness_mut(&mut self) -> &mut u8 {
-        if self.theme == NIGHT_RED { &mut self.brightness_night } else { &mut self.brightness }
+        if self.theme == NIGHT_RED {
+            &mut self.brightness_night
+        } else {
+            &mut self.brightness
+        }
     }
 
     /// The region's name, or "Not set".
@@ -803,7 +855,9 @@ impl Settings {
 
     /// The region, None until setup (or 0 9 4) sets it.
     pub fn region(&self) -> Option<Region> {
-        Region::ALL.get((self.region as usize).wrapping_sub(1)).copied()
+        Region::ALL
+            .get((self.region as usize).wrapping_sub(1))
+            .copied()
     }
 
     /// The region for the transmit plan: until one is set, the ITU common plan ("Other").
@@ -812,7 +866,9 @@ impl Settings {
     }
 
     pub fn set_region(&mut self, r: Option<Region>) {
-        self.region = r.and_then(|r| Region::ALL.iter().position(|&x| x == r)).map_or(0, |i| i as u8 + 1);
+        self.region = r
+            .and_then(|r| Region::ALL.iter().position(|&x| x == r))
+            .map_or(0, |i| i as u8 + 1);
     }
 
     /// Weather radio and SAME exist only in the US and Canada (WX-3).
@@ -854,7 +910,11 @@ impl Settings {
     pub fn boot_owner(&self) -> Option<Owner<'_>> {
         let [name, phone, email] = &self.owner;
         let any = !self.callsign.is_empty() || self.owner.iter().any(|t| !t.is_empty());
-        (self.boot_card && any).then(|| Owner { name: name.as_bytes(), phone: phone.as_bytes(), email: email.as_bytes() })
+        (self.boot_card && any).then(|| Owner {
+            name: name.as_bytes(),
+            phone: phone.as_bytes(),
+            email: email.as_bytes(),
+        })
     }
 
     /// SAME alerts are on: the setting, in a region that has them.

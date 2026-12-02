@@ -8,12 +8,7 @@ pub fn flex_event(e: &Event) -> bool {
 }
 
 impl App {
-    pub fn flex_hit(
-        &mut self,
-        capcode: u32,
-        baud: u16,
-        text: &[u8],
-    ) -> Event {
+    pub fn flex_hit(&mut self, capcode: u32, baud: u16, text: &[u8]) -> Event {
         let mut head = ferrite_ui::text::Buf::<20>::new();
         let _ = ufmt::uwrite!(head, "FLEX {}", capcode);
 
@@ -34,4 +29,3 @@ impl App {
         }
     }
 }
-        

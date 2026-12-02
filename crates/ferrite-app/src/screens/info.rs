@@ -74,7 +74,8 @@ pub(crate) fn tx_lock(dev: &Device) -> Option<&'static str> {
     } else if t.cal != CalState::Ok {
         Some("Locked: calibration")
     } else if let Some(row) = super::groups::band_locked(t) {
-        Some(["UHF locked", "VHF locked", "200 MHz locked", "HF locked"][row as usize % 4]) // CAL-6.1: the rest transmits
+        Some(["UHF locked", "VHF locked", "200 MHz locked", "HF locked"][row as usize % 4])
+    // CAL-6.1: the rest transmits
     } else if dev.battery_cutoff {
         Some("Battery too low")
     } else {
@@ -93,7 +94,10 @@ fn checks(dev: &Device) -> [(&'static str, Option<bool>); 6] {
         ("BK4829 UHF", Some(t.chips & 2 != 0)),
         // The SI4732 isn't tested at boot (it stays powered down until FM or HF mode): "Not run" until it answers.
         ("SI4732", t.si4732.then_some(true)),
-        ("Calibration", (t.cal != CalState::Unknown).then_some(t.cal == CalState::Ok)),
+        (
+            "Calibration",
+            (t.cal != CalState::Unknown).then_some(t.cal == CalState::Ok),
+        ),
     ]
 }
 
@@ -110,13 +114,21 @@ fn volts(b: &mut Buf<40>, mv: u16) {
 }
 
 /// SELF-5.1 (decision 466): the version row's label, "Unofficial build" on any build but an official release's.
-const VERSION_LABEL: &str = if ferrite_core::OFFICIAL { "Version" } else { "Unofficial build" };
+const VERSION_LABEL: &str = if ferrite_core::OFFICIAL {
+    "Version"
+} else {
+    "Unofficial build"
+};
 
 const ABOUT: [InfoRow; 9] = [
     // SELF-5: version and build (the git commit; "+" built from uncommitted changes); SELF-5.1: amber when unofficial.
     (VERSION_LABEL, |_, b| {
         let _ = uwrite!(b, "{} {}", VERSION, ferrite_core::build());
-        if ferrite_core::OFFICIAL { TEXT } else { AMBER }
+        if ferrite_core::OFFICIAL {
+            TEXT
+        } else {
+            AMBER
+        }
     }),
     ("MCU", |Ctx { dev: d, .. }, b| {
         let t = &d.selftest;
@@ -139,7 +151,17 @@ const ABOUT: [InfoRow; 9] = [
         let _ = uwrite!(b, "{} MB \u{b7} {:06X}", t.flash_mb, t.flash_id);
         TEXT
     }),
-    ("Calibration", |Ctx { dev: d, .. }, b| fixed(b, super::groups::cal_label(&d.selftest), if d.selftest.cal == CalState::Ok { TEXT } else { AMBER })),
+    ("Calibration", |Ctx { dev: d, .. }, b| {
+        fixed(
+            b,
+            super::groups::cal_label(&d.selftest),
+            if d.selftest.cal == CalState::Ok {
+                TEXT
+            } else {
+                AMBER
+            },
+        )
+    }),
     ("Transmit", |Ctx { dev: d, .. }, b| match tx_lock(d) {
         None => fixed(b, "Ready", GREEN),
         Some(why) => fixed(b, why, AMBER),
@@ -149,7 +171,11 @@ const ABOUT: [InfoRow; 9] = [
         let ok = c.iter().filter(|x| x.1 == Some(true)).count();
         let failed = c.iter().any(|x| x.1 == Some(false));
         let _ = uwrite!(b, "{} of {} passed", ok, c.len());
-        if failed { RED } else { TEXT }
+        if failed {
+            RED
+        } else {
+            TEXT
+        }
     }),
     // SELF-5: the SI4732's firmware, chip and component revisions, from the boot probe
     ("SI4732", |Ctx { dev: d, .. }, b| {
@@ -166,7 +192,13 @@ const ABOUT: [InfoRow; 9] = [
         b.push(&[c(r[2]), b'.', c(r[3])]);
         TEXT
     }),
-    ("SSB patch", |Ctx { dev: d, .. }, b| if d.selftest.ssb_patch { fixed(b, "Installed", TEXT) } else { fixed(b, "Not installed", SUB) }),
+    ("SSB patch", |Ctx { dev: d, .. }, b| {
+        if d.selftest.ssb_patch {
+            fixed(b, "Installed", TEXT)
+        } else {
+            fixed(b, "Not installed", SUB)
+        }
+    }),
 ];
 
 /// The unique ID (SELF-8): "R28JM FRR1S 27V4T WPTH0", its 20 base32 digits in four groups of five
@@ -210,20 +242,27 @@ const SYSTEM: [InfoRow; 7] = [
         if d.stack_free == 0 {
             return fixed(b, "Measuring", SUB);
         }
-        let _ = uwrite!(b, "{}.{} KB", d.stack_free / 1024, d.stack_free % 1024 * 10 / 1024);
+        let _ = uwrite!(
+            b,
+            "{}.{} KB",
+            d.stack_free / 1024,
+            d.stack_free % 1024 * 10 / 1024
+        );
         TEXT
     }),
     // SBAR-20: the MCU's die temperature (the Radio task reads it every 10 s), in 0 6 4's units.
-    ("MCU temp", |Ctx { app: a, dev: d, .. }, b| match d.mcu_temp {
-        Some(t) if a.set.units == 1 => {
-            let _ = uwrite!(b, "{} \u{b0}F", t as i32 * 9 / 5 + 32);
-            TEXT
+    ("MCU temp", |Ctx { app: a, dev: d, .. }, b| {
+        match d.mcu_temp {
+            Some(t) if a.set.units == 1 => {
+                let _ = uwrite!(b, "{} \u{b0}F", t as i32 * 9 / 5 + 32);
+                TEXT
+            }
+            Some(t) => {
+                let _ = uwrite!(b, "{} \u{b0}C", t);
+                TEXT
+            }
+            None => fixed(b, "Not read yet", SUB),
         }
-        Some(t) => {
-            let _ = uwrite!(b, "{} \u{b0}C", t);
-            TEXT
-        }
-        None => fixed(b, "Not read yet", SUB),
     }),
     ("Battery", |Ctx { dev: d, .. }, b| {
         volts(b, d.battery_mv); // the trim is on Calibration and trims
@@ -241,7 +280,11 @@ const SYSTEM: [InfoRow; 7] = [
         }
         let _ = uwrite!(b, "{} MHz \u{b7} ", d.mcu.mhz);
         grouped(b, d.mcu.switches);
-        b.push(if d.mcu.switches == 1 { b" switch".as_slice() } else { b" switches" });
+        b.push(if d.mcu.switches == 1 {
+            b" switch".as_slice()
+        } else {
+            b" switches"
+        });
         TEXT
     }),
 ];
@@ -267,39 +310,85 @@ const CHECKS: [InfoRow; 7] = [
     ("SPI parts", |_, b| {
         let (ok, all) = ferrite_core::part::count();
         let _ = ufmt::uwrite!(b, "{} of {}", ok, all);
-        if ok == all { GREEN } else { AMBER }
+        if ok == all {
+            GREEN
+        } else {
+            AMBER
+        }
     }),
 ];
 
 const CALIBRATION: [InfoRow; 4] = [
-    ("Status", |Ctx { dev: d, .. }, b| fixed(b, super::groups::cal_label(&d.selftest), if d.selftest.cal == CalState::Ok { GREEN } else { AMBER })),
+    ("Status", |Ctx { dev: d, .. }, b| {
+        fixed(
+            b,
+            super::groups::cal_label(&d.selftest),
+            if d.selftest.cal == CalState::Ok {
+                GREEN
+            } else {
+                AMBER
+            },
+        )
+    }),
     // CAL-20.4: the sector's own checks: which one failed, and where in the power curves
     ("Check", |Ctx { dev: d, .. }, b| {
         let t = &d.selftest;
         if t.cal == CalState::Unknown {
             return fixed(b, "Not checked", SUB);
         }
-        let f = if t.cal == CalState::CrcMismatch && t.cal_fault != ferrite_core::msg::CalFault::Unchecked { ferrite_core::msg::CalFault::None } else { t.cal_fault };
+        let f = if t.cal == CalState::CrcMismatch
+            && t.cal_fault != ferrite_core::msg::CalFault::Unchecked
+        {
+            ferrite_core::msg::CalFault::None
+        } else {
+            t.cal_fault
+        };
         super::groups::cal_fault_text(f, t.cal_at, b);
-        if f == ferrite_core::msg::CalFault::None && t.cal != CalState::Blank { GREEN } else { AMBER }
+        if f == ferrite_core::msg::CalFault::None && t.cal != CalState::Blank {
+            GREEN
+        } else {
+            AMBER
+        }
     }),
-    ("CRC at install", |Ctx { dev: d, .. }, b| match d.selftest.cal {
-        CalState::CrcMismatch if d.selftest.cal_fault == ferrite_core::msg::CalFault::Unchecked => fixed(b, "Not checked", AMBER),
-        CalState::CrcMismatch => fixed(b, "Changed", RED),
-        CalState::Unknown => fixed(b, "Not checked", SUB),
-        _ => fixed(b, "Matches", GREEN),
+    ("CRC at install", |Ctx { dev: d, .. }, b| {
+        match d.selftest.cal {
+            CalState::CrcMismatch
+                if d.selftest.cal_fault == ferrite_core::msg::CalFault::Unchecked =>
+            {
+                fixed(b, "Not checked", AMBER)
+            }
+            CalState::CrcMismatch => fixed(b, "Changed", RED),
+            CalState::Unknown => fixed(b, "Not checked", SUB),
+            _ => fixed(b, "Matches", GREEN),
+        }
     }),
     ("User trims", |_, b| fixed(b, "MENU 0 9 9", SUB)),
 ];
 
 const ADV_SQUELCH: [InfoRow; 3] = [
     ("Thresholds", |_, b| fixed(b, "From calibration", SUB)),
-    ("Decided by", |a, b| fixed(b, if a.app.settings().sq_soft { "Software" } else { "The chip" }, TEXT)), // SQL-18.3
+    ("Decided by", |a, b| {
+        fixed(
+            b,
+            if a.app.settings().sq_soft {
+                "Software"
+            } else {
+                "The chip"
+            },
+            TEXT,
+        )
+    }), // SQL-18.3
     ("Levels", |_, b| fixed(b, "0-9 per slot", TEXT)),
 ];
 
 const SSB_PATCH: [InfoRow; 3] = [
-    ("State", |Ctx { dev: d, .. }, b| if d.selftest.ssb_patch { fixed(b, "Verified", GREEN) } else { fixed(b, "Not installed", AMBER) }),
+    ("State", |Ctx { dev: d, .. }, b| {
+        if d.selftest.ssb_patch {
+            fixed(b, "Verified", GREEN)
+        } else {
+            fixed(b, "Not installed", AMBER)
+        }
+    }),
     ("Loads", |_, b| fixed(b, "Entering HF mode", TEXT)),
     ("Source", |_, b| fixed(b, "Your stock .BTF", TEXT)),
 ];
@@ -335,7 +424,13 @@ const CYCLE: [Page; 8] = [
 
 /// HOME-10: the quick help's pages in #'s order, round, the holds first (Alex: "start with the hold page"); ◀▶
 /// still go through About's ring (KEY-19).
-const HELP_PAGES: [Help; 5] = [Help::Digits, Help::HomeKeys, Help::SideKeys, Help::MenuNos, Help::Manual];
+const HELP_PAGES: [Help; 5] = [
+    Help::Digits,
+    Help::HomeKeys,
+    Help::SideKeys,
+    Help::MenuNos,
+    Help::Manual,
+];
 
 /// The help page # goes to next.
 fn next_help(h: Help) -> Help {
@@ -438,7 +533,12 @@ pub(crate) fn note_text(p: Page, n: Note) -> crate::text::Text {
 
 /// Pages that are a message, not rows: heading, text lines, colour.
 /// `busy`: raw SPI writes are coming over the link (DISP-30's transfer), the update being written (UPD-16.1).
-pub(crate) fn message(p: Page, dev: &Device, busy: bool, b: &mut Buf<40>) -> Option<(&'static str, &'static str, u16)> {
+pub(crate) fn message(
+    p: Page,
+    dev: &Device,
+    busy: bool,
+    b: &mut Buf<40>,
+) -> Option<(&'static str, &'static str, u16)> {
     Some(match p {
         Page::SsbConfirm => (
             "Unknown SSB patch",
@@ -488,15 +588,23 @@ impl View for Info {
             (p, Key::Left | Key::Right) if CYCLE.contains(&p) => {
                 let i = CYCLE.iter().position(|&c| c == p).unwrap_or(0) as i32;
                 let d = if e.key == Key::Right { 1 } else { -1 };
-                app.screen = Screen::Info(Info { page: CYCLE[(i + d).rem_euclid(CYCLE.len() as i32) as usize] });
+                app.screen = Screen::Info(Info {
+                    page: CYCLE[(i + d).rem_euclid(CYCLE.len() as i32) as usize],
+                });
             }
             // CAL-20: the calibration reads "Changed": OK asks to use it as it is now
-            (Page::About, Key::Menu) if app.cal_changed => super::confirm::ask(app, super::confirm::Ask::AcceptCal),
+            (Page::About, Key::Menu) if app.cal_changed => {
+                super::confirm::ask(app, super::confirm::Ask::AcceptCal)
+            }
             (Page::SsbConfirm, Key::Menu) => {
                 app.back();
                 app.show_toast(b"SSB patch", b"in use", false);
             }
-            (Page::Help(h), Key::Hash) => app.screen = Screen::Info(Info { page: Page::Help(next_help(h)) }), // HOME-10
+            (Page::Help(h), Key::Hash) => {
+                app.screen = Screen::Info(Info {
+                    page: Page::Help(next_help(h)),
+                })
+            } // HOME-10
             (_, Key::Exit) => app.back(),
             _ => {}
         }
@@ -512,7 +620,8 @@ impl View for Info {
         let d = def(self.page);
         // CAL-20: OK's action; not while the store couldn't check it (accepting needs the store)
         let t = &cx.dev.selftest;
-        app.cal_changed = t.cal == ferrite_core::msg::CalState::CrcMismatch && t.cal_fault != ferrite_core::msg::CalFault::Unchecked;
+        app.cal_changed = t.cal == ferrite_core::msg::CalState::CrcMismatch
+            && t.cal_fault != ferrite_core::msg::CalFault::Unchecked;
         app.new_page(lcd, Mix::new().any(&self.page).get());
         if let Page::Help(h) = self.page {
             return help::render(app, lcd, h);
@@ -522,7 +631,17 @@ impl View for Info {
         if let Some((head, text, c)) = message(self.page, cx.dev, busy, &mut b) {
             // UPD-16.2: which part, and whether it is being written or read back (each part's bar runs twice)
             if let (Page::FinishUpdate, true, (i, n @ 1..)) = (self.page, busy, app.update_part) {
-                let _ = uwrite!(b, "Part {} of {}: {}", i, n, if app.update_checking { "checking" } else { "writing" });
+                let _ = uwrite!(
+                    b,
+                    "Part {} of {}: {}",
+                    i,
+                    n,
+                    if app.update_checking {
+                        "checking"
+                    } else {
+                        "writing"
+                    }
+                );
             }
             app.message(lcd, head.as_bytes(), b.as_bytes(), text.as_bytes(), c);
             if self.page == Page::PowerOff || self.page == Page::FinishUpdate && busy {
@@ -536,21 +655,50 @@ impl View for Info {
             }
             return;
         }
-        app.table(lcd, &Table { rows: d.rows, go: &[], y: 22, h: 20, style: w::KV_STATUS }, cx.live, cx.dev, &(), None);
+        app.table(
+            lcd,
+            &Table {
+                rows: d.rows,
+                go: &[],
+                y: 22,
+                h: 20,
+                style: w::KV_STATUS,
+            },
+            cx.live,
+            cx.dev,
+            &(),
+            None,
+        );
         if !matches!(d.note, Note::None) && app.dirty(R_HELP, Mix::new().any(&self.page).get()) {
             let y = 30 + 20 * d.rows.len() as i32;
             let h = (292 - y).min(110);
             let note = note_text(self.page, d.note);
             ferrite_ui::canvas::banded(lcd, 0, y - 6, 240, 300 - y + 6, BG, |lcd| {
                 lcd.fill_r(8, y, 224, h, 2, SURFACE);
-                w::wrap(lcd, 16, 208, y + 3, y + h - 3, y + 16, 15, note.as_bytes(), &UI_12, TEXT, SURFACE);
+                w::wrap(
+                    lcd,
+                    16,
+                    208,
+                    y + 3,
+                    y + h - 3,
+                    y + 16,
+                    15,
+                    note.as_bytes(),
+                    &UI_12,
+                    TEXT,
+                    SURFACE,
+                );
             });
         }
     }
 
     fn hints(self, app: &App) -> Hints {
         if self.page == Page::About && app.cal_changed {
-            return Hints::new(&[("OK", "Calibration"), (ARROWS_LR, "System"), ("BACK", "Back")]); // CAL-20
+            return Hints::new(&[
+                ("OK", "Calibration"),
+                (ARROWS_LR, "System"),
+                ("BACK", "Back"),
+            ]); // CAL-20
         }
         Hints::new(def(self.page).hints)
     }

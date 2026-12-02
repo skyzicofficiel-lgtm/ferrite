@@ -6,13 +6,23 @@ use crate::screens::nav::Dest;
 
 fn shot(fb: &FrameBuffer, name: &str) {
     if std::env::var("THEME_SHOT").is_ok() {
-        fb.write_ppm(std::path::Path::new(&std::format!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/theme-{}.ppm"), name))).unwrap();
+        fb.write_ppm(std::path::Path::new(&std::format!(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/theme-{}.ppm"),
+            name
+        )))
+        .unwrap();
     }
 }
 
 #[test]
 fn marked_themes_draw() {
-    for (i, name) in [(6u8, "yellow"), (7, "orange"), (8, "lcdgreen"), (9, "lcdorange"), (10, "lcdsky")] {
+    for (i, name) in [
+        (6u8, "yellow"),
+        (7, "orange"),
+        (8, "lcdgreen"),
+        (9, "lcdorange"),
+        (10, "lcdsky"),
+    ] {
         let mut t = T::new();
         t.wake();
         t.app.set.theme = i;
@@ -25,7 +35,10 @@ fn marked_themes_draw() {
         assert_eq!(ferrite_ui::theme::get(), i);
         // the screen's ground is the theme's, and the frequency's digits stand out on it
         let ground = fb.at(120, 300);
-        let inked = (0..240).flat_map(|x| (60..120).map(move |y| (x, y))).filter(|&(x, y)| fb.at(x, y) != ground).count();
+        let inked = (0..240)
+            .flat_map(|x| (60..120).map(move |y| (x, y)))
+            .filter(|&(x, y)| fb.at(x, y) != ground)
+            .count();
         assert!(inked > 500, "{name}: something drawn ({inked} px)");
         shot(&fb, &std::format!("{name}-home"));
         t.open(Dest::Decode);
