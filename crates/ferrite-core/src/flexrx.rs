@@ -136,7 +136,11 @@ text[..copy_len].copy_from_slice(&alpha.text[..copy_len]);
 
 _found(FlexMessage {
     capcode,
-    baud: 1600,
+    baud: match self.rate {
+    FlexRate::Baud1600 => 1600,
+    FlexRate::Baud3200 => 3200,
+    FlexRate::Baud6400 => 6400,
+},
     len: copy_len as u16,
     text,
 });
