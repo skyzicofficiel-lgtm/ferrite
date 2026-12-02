@@ -1,13 +1,9 @@
-use crate::flex_bch::{
-    validate_bch,
-    repair_1bit,
-    repair_2bit,
-};
+use crate::flex_bch::{repair_1bit, repair_2bit, validate_bch};
 
-use crate::flex_fiw::decode_fiw;
-use crate::flex_biw::decode_biw;
-use crate::flex_vector::decode_short_address;
 use crate::flex_alpha::decode_alpha_words;
+use crate::flex_biw::decode_biw;
+use crate::flex_fiw::decode_fiw;
+use crate::flex_vector::decode_short_address;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FlexRate {
@@ -55,62 +51,54 @@ impl FlexRx {
         self.rate
     }
 
-   pub fn push_symbol(
-    &mut self,
-    sym: i8,
-    mut _found: impl FnMut(FlexMessage),
-)
- {
-    let _ = sym;
-    self.sync_word <<= 1;
+    pub fn push_symbol(&mut self, sym: i8, mut _found: impl FnMut(FlexMessage)) {
+        let _ = sym;
+        self.sync_word <<= 1;
 
-if sym > 0 {
-    self.sync_word |= 1;
-}
-self.word <<= 1;
+        if sym > 0 {
+            self.sync_word |= 1;
+        }
+        self.word <<= 1;
 
-if sym > 0 {
-    self.word |= 1;
-}
+        if sym > 0 {
+            self.word |= 1;
+        }
 
-self.bit_count += 1;
+        self.bit_count += 1;
 
-if self.bit_count != 32 {
-    return;
-}
+        if self.bit_count != 32 {
+            return;
+        }
 
-let mut word = self.word;
+        let mut word = self.word;
 
-self.word = 0;
-self.bit_count = 0;
+        self.word = 0;
+        self.bit_count = 0;
 
-word = if validate_bch(word) {
-    word
+        word = if validate_bch(word) {
+            word
+        } else if let Some(w) = repair_1bit(word) {
+            w
+        } else if let Some(w) = repair_2bit(word) {
+            w
+        } else {
+            return;
+        };
 
-} else if let Some(w) = repair_1bit(word) {
-    w
-} else if let Some(w) = repair_2bit(word) {
-    w
-} else {
-    return;
-};
+        if (word ^ FLEX_SYNC_MARKER).count_ones() <= 4 {
+            self.synced = true;
+            self.word_pos = 0;
+            return;
+        }
 
+        if !self.synced {
+            return;
+        }
 
+        self.words[self.word_pos] = word;
+        self.word_pos = (self.word_pos + 1) % self.words.len();
 
-if (word ^ FLEX_SYNC_MARKER).count_ones() <= 4 {
-    self.synced = true;
-    self.word_pos = 0;
-    return;
-}
-
-if !self.synced {
-    return;
-}
-
-self.words[self.word_pos] = word;
-self.word_pos = (self.word_pos + 1) % self.words.len();
-
-            if self.word_pos == self.words.len() - 1 {
+        if self.word_pos == self.words.len() - 1 {
             let block = &self.words;
 
             let mut non_zero = 0;
@@ -122,34 +110,29 @@ self.word_pos = (self.word_pos + 1) % self.words.len();
             }
 
             if non_zero > 0 {
-    let _fiw = decode_fiw(block[0]);
-let _biw = decode_biw(block[1]);
-let capcode = decode_short_address(block[2]);
+                let _fiw = decode_fiw(block[0]);
+                let _biw = decode_biw(block[1]);
+                let capcode = decode_short_address(block[2]);
 
-    let alpha = decode_alpha_words(block);
+                let alpha = decode_alpha_words(block);
 
-let mut text = [0u8; 64];
+                let mut text = [0u8; 64];
 
-let copy_len = alpha.len.min(255);
+                let copy_len = alpha.len.min(255);
 
-text[..copy_len].copy_from_slice(&alpha.text[..copy_len]);
+                text[..copy_len].copy_from_slice(&alpha.text[..copy_len]);
 
-_found(FlexMessage {
-    capcode,
-    baud: match self.rate {
-    FlexRate::Baud1600 => 1600,
-    FlexRate::Baud3200 => 3200,
-    FlexRate::Baud6400 => 6400,
-},
-    len: copy_len as u16,
-    text,
-});
-
-    
+                _found(FlexMessage {
+                    capcode,
+                    baud: match self.rate {
+                        FlexRate::Baud1600 => 1600,
+                        FlexRate::Baud3200 => 3200,
+                        FlexRate::Baud6400 => 6400,
+                    },
+                    len: copy_len as u16,
+                    text,
+                });
             }
         }
     }
 }
-      
-    
-

@@ -34,8 +34,9 @@ pub fn start(hz: u32, level: u8) {
     wr(TMR6 + TMR_CTRL2, TMR_CTRL2_PTOS_OVF);
     wr(TMR6 + TMR_SWEVT, 1); // load PR
     wr(DAC_DHR12R1, 2048 - amp / 2); // centre the triangle on mid-scale
-    // Channel 1 only; every channel 2 bit (PA drive) is written as zero.
-    let ctrl = DAC_CTRL_EN1 | DAC_CTRL_TEN1 | DAC_CTRL_TSEL1_TMR6 | DAC_CTRL_WAVE1_TRIANGLE | level << 8;
+                                     // Channel 1 only; every channel 2 bit (PA drive) is written as zero.
+    let ctrl =
+        DAC_CTRL_EN1 | DAC_CTRL_TEN1 | DAC_CTRL_TSEL1_TMR6 | DAC_CTRL_WAVE1_TRIANGLE | level << 8;
     wr(DAC_CTRL, ctrl & !DAC_CTRL_CH2_MASK);
     wr(TMR6 + TMR_CTRL1, 1);
 }

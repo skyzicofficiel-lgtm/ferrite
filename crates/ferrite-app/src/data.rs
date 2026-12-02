@@ -35,7 +35,6 @@ impl Pos {
 pub enum Src {
     Aprs,
     Pocsag,
-    Flex,
     Same,
     Dsc,
     Ais,
@@ -44,16 +43,41 @@ pub enum Src {
     Gps,
     Sonde,
     Acars,
+    Flex, 
 }
 
 impl Src {
     /// In the order the log stores them (a record's source byte): new sources go at the end.
-    pub const ALL: [Src; 10] = [Src::Aprs, Src::Pocsag, Src::Same, Src::Dsc, Src::Ais, Src::Dtmf, Src::Selcall, Src::Gps, Src::Sonde, Src::Acars];
-
+  pub const ALL: [Src; 11] = [
+    Src::Aprs,
+    Src::Pocsag,
+    Src::Same,
+    Src::Dsc,
+    Src::Ais,
+    Src::Dtmf,
+    Src::Selcall,
+    Src::Gps,
+    Src::Sonde,
+    Src::Acars,
+    Src::Flex,
+];
     pub fn name(self) -> &'static str {
-        ["APRS", "Pager", "SAME", "DSC", "AIS", "DTMF", "Selcall", "GPS", "Sonde", "ACARS"][self as usize]
-    }
+    [
+        "APRS",
+        "Pager",
+        "SAME",
+        "DSC",
+        "AIS",
+        "DTMF",
+        "Selcall",
+        "GPS",
+        "Sonde",
+        "ACARS",
+        "FLEX", 
+    ][self as usize]
 }
+}
+
 
 /// One event log record (INBOX-6): time, source, frequency, type and payload, decoded. What the fields hold
 /// depends on the source:

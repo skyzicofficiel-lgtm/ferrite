@@ -41,7 +41,12 @@ fn read() -> Option<(u32, u32)> {
 
 fn write(pc: u32, n: u32) {
     // SAFETY: as in `read`.
-    unsafe { write_volatile(addr_of_mut!(REC) as *mut [u32; 4], [MAGIC, pc, n, check(pc, n)]) }
+    unsafe {
+        write_volatile(
+            addr_of_mut!(REC) as *mut [u32; 4],
+            [MAGIC, pc, n, check(pc, n)],
+        )
+    }
 }
 
 /// The fault path: the address kept with the count; whether to restart (false: the radio stays stopped).

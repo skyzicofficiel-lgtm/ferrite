@@ -48,8 +48,7 @@ pub fn repair_1bit(word: u32) -> Option<u32> {
 pub fn repair_2bit(word: u32) -> Option<u32> {
     for bit1 in 0..31 {
         for bit2 in (bit1 + 1)..31 {
-            let repaired =
-                word ^ (1u32 << bit1) ^ (1u32 << bit2);
+            let repaired = word ^ (1u32 << bit1) ^ (1u32 << bit2);
 
             if validate_bch(repaired) {
                 return Some(repaired);

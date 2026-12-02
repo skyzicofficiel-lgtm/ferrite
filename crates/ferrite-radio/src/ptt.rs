@@ -19,7 +19,11 @@ impl PttGuard {
     /// One look at the PTT inputs: `pressed` the [`PTT_A`], [`PTT_B`], [`PTT_EXT`] bits pressed now. True from the
     /// first look with all of them released, for the rest of the power-on.
     pub fn look(&mut self, pressed: u8) -> bool {
-        self.held = if self.looked { self.held & pressed } else { pressed };
+        self.held = if self.looked {
+            self.held & pressed
+        } else {
+            pressed
+        };
         self.looked = true;
         self.ok |= pressed == 0;
         self.ok
@@ -69,7 +73,15 @@ mod mic_tests {
         assert_eq!(mic_src(true, PTT_EXT), MIC_SRC_SPK, "the speaker mic's PTT");
         assert_eq!(mic_src(true, PTT_A), MIC_SRC_RADIO, "the radio's PTT");
         assert_eq!(mic_src(true, PTT_B), MIC_SRC_RADIO, "the radio's PTT B");
-        assert_eq!(mic_src(true, PTT_A | PTT_EXT), MIC_SRC_SPK, "the speaker mic's PTT held too");
-        assert_eq!(mic_src(true, 0), MIC_SRC_SPK, "no PTT (VOX, the link, data): stock's, the speaker mic");
+        assert_eq!(
+            mic_src(true, PTT_A | PTT_EXT),
+            MIC_SRC_SPK,
+            "the speaker mic's PTT held too"
+        );
+        assert_eq!(
+            mic_src(true, 0),
+            MIC_SRC_SPK,
+            "no PTT (VOX, the link, data): stock's, the speaker mic"
+        );
     }
 }

@@ -81,10 +81,18 @@ impl Spi for Flash {
 pub struct SiBus(pub i2c::I2c);
 impl I2c for SiBus {
     fn write(&mut self, addr: u8, data: &[u8]) -> Result<(), Nack> {
-        if self.0.write(addr, data) { Ok(()) } else { Err(Nack) }
+        if self.0.write(addr, data) {
+            Ok(())
+        } else {
+            Err(Nack)
+        }
     }
     fn read(&mut self, addr: u8, buf: &mut [u8]) -> Result<(), Nack> {
-        if self.0.read(addr, buf) { Ok(()) } else { Err(Nack) }
+        if self.0.read(addr, buf) {
+            Ok(())
+        } else {
+            Err(Nack)
+        }
     }
 }
 
@@ -135,12 +143,38 @@ fn byte(b: u8, reps: u32) {
     gpio::sync(LCD_DATA_PORT);
     for _ in 0..reps {
         // SAFETY: nops only.
-        unsafe { core::arch::asm!("nop", "nop", "nop", "nop", "nop", "nop", "nop", "nop", "nop", "nop", options(nomem, nostack, preserves_flags)) };
+        unsafe {
+            core::arch::asm!(
+                "nop",
+                "nop",
+                "nop",
+                "nop",
+                "nop",
+                "nop",
+                "nop",
+                "nop",
+                "nop",
+                "nop",
+                options(nomem, nostack, preserves_flags)
+            )
+        };
     }
     LCD_WR.set();
     gpio::sync(LCD_DATA_PORT);
     for _ in 0..reps {
-        unsafe { core::arch::asm!("nop", "nop", "nop", "nop", "nop", "nop", "nop", "nop", options(nomem, nostack, preserves_flags)) };
+        unsafe {
+            core::arch::asm!(
+                "nop",
+                "nop",
+                "nop",
+                "nop",
+                "nop",
+                "nop",
+                "nop",
+                "nop",
+                options(nomem, nostack, preserves_flags)
+            )
+        };
     }
 }
 
@@ -154,7 +188,8 @@ fn nop_reps() -> u32 {
 }
 
 // The trees' fastest is 240 MHz (`clock::TOP`): the strobe's count is 1 or 2, each a constant in the byte loops.
-const _: () = assert!(crate::hal::clock::TOP.lcd_nops() <= 2 && crate::hal::clock::NORMAL.lcd_nops() <= 2);
+const _: () =
+    assert!(crate::hal::clock::TOP.lcd_nops() <= 2 && crate::hal::clock::NORMAL.lcd_nops() <= 2);
 
 /// Chip select low before a call's first strobe: read back, then a few nops (33 ns at 120 MHz, as long above it), so
 /// its setup before the strobe falls (15 ns) holds at any clock. Once a call, not a byte.
@@ -164,7 +199,15 @@ fn select(reps: u32) {
     gpio::sync(LCD_DATA_PORT);
     for _ in 0..reps {
         // SAFETY: nops only.
-        unsafe { core::arch::asm!("nop", "nop", "nop", "nop", options(nomem, nostack, preserves_flags)) };
+        unsafe {
+            core::arch::asm!(
+                "nop",
+                "nop",
+                "nop",
+                "nop",
+                options(nomem, nostack, preserves_flags)
+            )
+        };
     }
 }
 

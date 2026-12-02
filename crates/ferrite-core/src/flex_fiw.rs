@@ -1,7 +1,3 @@
-
-
-
-
 #[derive(Debug, Clone, Copy)]
 pub struct FlexFiw {
     pub cycle: u8,

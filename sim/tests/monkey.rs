@@ -131,7 +131,8 @@ impl Step {
             }
             Step::Term(l) => crash::term(r, l),
             Step::Clock(min) => {
-                r.sim.set_clock(1_791_400_000 + r.t as u64 / 1000 + min as u64 * 60);
+                r.sim
+                    .set_clock(1_791_400_000 + r.t as u64 / 1000 + min as u64 * 60);
                 r.wait(200);
             }
             Step::Wait(ms) => {
@@ -151,7 +152,10 @@ impl Step {
             Step::Refuse(w) => format!("(the Radio task refuses: {w:?}); wait 100ms"),
             Step::Event(e) => format!("event {e:?}"),
             Step::Carriers(m) => format!("carrier_on = {m:#05b}; wait 200ms"),
-            Step::Jump(i) => format!("jump {i} ({}); wait 300ms", jump_names().nth(i).unwrap_or_default()),
+            Step::Jump(i) => format!(
+                "jump {i} ({}); wait 300ms",
+                jump_names().nth(i).unwrap_or_default()
+            ),
             Step::Term(l) => format!("term {l}"),
             Step::Clock(m) => format!("clock +{m}"),
             Step::Wait(ms) => format!("wait {ms}ms"),
@@ -181,7 +185,9 @@ fn steps(seed: u64, n: usize) -> Vec<Step> {
             }
             59..=61 => Step::Refuse(g.pick(&REFUSALS)),
             62..=69 => Step::Event(g.pick(&EVENTS)),
-            70..=73 => Step::Carriers((g.below(8) as u8) & if g.below(2) == 0 { 0b111 } else { 0b001 }),
+            70..=73 => {
+                Step::Carriers((g.below(8) as u8) & if g.below(2) == 0 { 0b111 } else { 0b001 })
+            }
             74..=78 => Step::Jump(g.below(screens)),
             79..=82 => Step::Term(g.pick(TERM)),
             83 => Step::Clock([30, 64, 90, 240][g.below(4)]),
@@ -214,7 +220,12 @@ fn session(steps: &[Step], show: bool, repaint_all: bool) -> Option<(usize, Stri
 
 /// A failure's kind, to keep it while shrinking: its first line, numbers left out.
 fn kind(e: &str) -> String {
-    e.lines().next().unwrap_or("").chars().filter(|c| !c.is_ascii_digit()).collect()
+    e.lines()
+        .next()
+        .unwrap_or("")
+        .chars()
+        .filter(|c| !c.is_ascii_digit())
+        .collect()
 }
 
 /// The steps cut down while the same kind of failure still comes (dropping halves, then quarters, ... then single
@@ -249,12 +260,18 @@ fn shrink(mut steps: Vec<Step>, want: &str) -> Vec<Step> {
 const FOUND: &[u64] = &[];
 
 fn monkey(first: u64, count: u64) {
-    let only: Option<u64> = std::env::var("FERRITE_MONKEY_SEED").ok().map(|s| s.parse().expect("a seed number"));
+    let only: Option<u64> = std::env::var("FERRITE_MONKEY_SEED")
+        .ok()
+        .map(|s| s.parse().expect("a seed number"));
     let n = count * crash::scale() as u64;
     let seeds: Vec<u64> = match only {
         Some(s) if s % 1000 == first => vec![s],
         Some(_) => vec![],
-        None => (0..).map(|k| first + k * 1000).filter(|s| !FOUND.contains(s)).take(n as usize).collect(),
+        None => (0..)
+            .map(|k| first + k * 1000)
+            .filter(|s| !FOUND.contains(s))
+            .take(n as usize)
+            .collect(),
     };
     let mut failures = Vec::new();
     for seed in seeds {
@@ -305,28 +322,64 @@ use Step::*;
 
 #[test]
 fn found_home_stale_after_battery_low() {
-    found(&[Tap(Key::Hash), Knob(3), Tap(Key::Left), Event(ferrite_sim::simcore::Event::Battery), Wait(100), Wait(4000)]);
+    found(&[
+        Tap(Key::Hash),
+        Knob(3),
+        Tap(Key::Left),
+        Event(ferrite_sim::simcore::Event::Battery),
+        Wait(100),
+        Wait(4000),
+    ]);
 }
 
 /// Seed 1001 once the ACARS screen joined the jump list: Quick open, then an FM station moves the slot into the
 /// broadcast band; FM's six 25 px rows left the ten settings' last rows on the screen (DISP-31).
 #[test]
 fn found_quick_rows_after_fm_retune() {
-    let quick = jump_names().position(|n| n.starts_with("D1 ")).expect("D1 Quick");
-    found(&[Jump(quick), Wait(300), Event(ferrite_sim::simcore::Event::FmStation)]);
+    let quick = jump_names()
+        .position(|n| n.starts_with("D1 "))
+        .expect("D1 Quick");
+    found(&[
+        Jump(quick),
+        Wait(300),
+        Event(ferrite_sim::simcore::Event::FmStation),
+    ]);
 }
 
 #[test]
 fn found_transmit_header_after_fm_retune() {
     use ferrite_sim::simcore::Event as E;
     let d = |n| Tap(Key::Digit(n));
-    found(&[Event(E::PowerSwitch), Wait(4000), Event(E::PowerSwitch), Wait(300), d(6), d(4), d(3), Carriers(0b100), Tap(Key::Hash), Tap(Key::Exit), Knob(-1), Tap(Key::VfoMem), Down(1), Event(E::FmStation)]);
+    found(&[
+        Event(E::PowerSwitch),
+        Wait(4000),
+        Event(E::PowerSwitch),
+        Wait(300),
+        d(6),
+        d(4),
+        d(3),
+        Carriers(0b100),
+        Tap(Key::Hash),
+        Tap(Key::Exit),
+        Knob(-1),
+        Tap(Key::VfoMem),
+        Down(1),
+        Event(E::FmStation),
+    ]);
 }
 
 #[test]
 fn found_tx_refused_dialog_after_fm_retune() {
     use ferrite_sim::simcore::Event as E;
-    found(&[Event(E::PowerSwitch), Hold(Key::Digit(1)), Knob(3), Event(E::PowerSwitch), Event(E::FmStation), Down(0), Event(E::FmStation)]);
+    found(&[
+        Event(E::PowerSwitch),
+        Hold(Key::Digit(1)),
+        Knob(3),
+        Event(E::PowerSwitch),
+        Event(E::FmStation),
+        Down(0),
+        Event(E::FmStation),
+    ]);
 }
 
 #[test]
@@ -334,9 +387,33 @@ fn found_home_card_mark_after_crossband() {
     use ferrite_sim::simcore::Event as E;
     let k = Key::Digit;
     found(&[
-        Down(1), Event(E::Alert), Jump(45), Tap(k(1)), Tap(Key::Side(2)), Hold(k(3)), Wait(4000), Carriers(0b001),
-        Term("set 0 7 2 Watch"), Event(E::Battery), Tap(Key::Slot), Refuse(Refusal::NotCalibrated), Wait(1500),
-        Term("slot C 162.55"), Up(0), Tap(Key::Star), Event(E::Crossband), Tap(Key::Exit), Hold(Key::Menu), Tap(k(4)),
-        Tap(Key::Down), Knob(-1), Carriers(0b101), Wait(1500), Wait(300), Wait(100), Hold(Key::Exit), Wait(4000),
+        Down(1),
+        Event(E::Alert),
+        Jump(45),
+        Tap(k(1)),
+        Tap(Key::Side(2)),
+        Hold(k(3)),
+        Wait(4000),
+        Carriers(0b001),
+        Term("set 0 7 2 Watch"),
+        Event(E::Battery),
+        Tap(Key::Slot),
+        Refuse(Refusal::NotCalibrated),
+        Wait(1500),
+        Term("slot C 162.55"),
+        Up(0),
+        Tap(Key::Star),
+        Event(E::Crossband),
+        Tap(Key::Exit),
+        Hold(Key::Menu),
+        Tap(k(4)),
+        Tap(Key::Down),
+        Knob(-1),
+        Carriers(0b101),
+        Wait(1500),
+        Wait(300),
+        Wait(100),
+        Hold(Key::Exit),
+        Wait(4000),
     ]);
 }

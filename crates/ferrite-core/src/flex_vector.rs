@@ -36,7 +36,9 @@ pub fn short_to_capcode(address: u32) -> u32 {
 }
 
 pub fn long_to_capcode(addr1: u32, addr2: u32) -> u32 {
-    (((!addr2) << 15).wrapping_add(LONG_CAPCODE_CONVERSION).wrapping_add(addr1))
+    (((!addr2) << 15)
+        .wrapping_add(LONG_CAPCODE_CONVERSION)
+        .wrapping_add(addr1))
         & 0x7fff_ffff
 }
 

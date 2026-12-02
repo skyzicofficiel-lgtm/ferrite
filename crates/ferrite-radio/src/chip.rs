@@ -46,7 +46,11 @@ pub fn tune_rest_sq<B: Bus>(bk: &mut Bk4829<B>, s: &RxSetup, sq: Option<(u16, u1
     bk.ldo_rx();
     bk.rx_off();
     bk.set_freq(s.freq * 10);
-    bk.bandwidth(if s.narrow { Bandwidth::Narrow } else { Bandwidth::Wide });
+    bk.bandwidth(if s.narrow {
+        Bandwidth::Narrow
+    } else {
+        Bandwidth::Wide
+    });
     if let Some(r) = sq {
         squelch(bk, r);
     }
@@ -86,19 +90,9 @@ pub const SSB_RX_AF: u16 = 1 << 8;
 pub const SSB_ROUTE_USB: u8 = 5;
 pub const SSB_ROUTE_LSB: u8 = 4;
 
-pub const SSB_FILTERS: [u16; 4] = [
-    ssb_filter(3),
-    ssb_filter(2),
-    ssb_filter(1),
-    ssb_filter(0),
-];
+pub const SSB_FILTERS: [u16; 4] = [ssb_filter(3), ssb_filter(2), ssb_filter(1), ssb_filter(0)];
 
-pub const SSB_FILTER_NAMES: [&str; 4] = [
-    "3 kHz",
-    "2.5 kHz",
-    "2 kHz",
-    "1.7 kHz",
-];
+pub const SSB_FILTER_NAMES: [&str; 4] = ["3 kHz", "2.5 kHz", "2 kHz", "1.7 kHz"];
 
 const fn ssb_filter(rf: u16) -> u16 {
     rf << 12 | rf << 9 | 1 << 6 | 1 << 4 | 1 << 3
@@ -142,11 +136,20 @@ pub fn ssb_retune<B: Bus>(bk: &mut Bk4829<B>, word: Freq10) {
 /// the set-up that differs from `was` (REG_43, the demodulator and REG_2B), the thresholds `sq` when they changed,
 /// the sub-tone detector and receive on (0x0200, then 0xBFF1), as [`retune_light`]: never REG_30 = 0 nor REG_37,
 /// so the chip's AF DAC stays on under what plays. Receive on last restarts the receive DSP on the new set-up.
-pub fn retune_changed<B: Bus>(bk: &mut Bk4829<B>, was: &RxSetup, s: &RxSetup, sq: Option<(u16, u16)>) {
+pub fn retune_changed<B: Bus>(
+    bk: &mut Bk4829<B>,
+    was: &RxSetup,
+    s: &RxSetup,
+    sq: Option<(u16, u16)>,
+) {
     bk.af_out(AfOut::Mute);
     bk.set_freq(s.freq * 10);
     if was.narrow != s.narrow {
-        bk.bandwidth(if s.narrow { Bandwidth::Narrow } else { Bandwidth::Wide });
+        bk.bandwidth(if s.narrow {
+            Bandwidth::Narrow
+        } else {
+            Bandwidth::Wide
+        });
     }
     if let Some(r) = sq {
         squelch(bk, r);
@@ -179,7 +182,13 @@ pub enum RxOrder {
 /// what differs from `was` written (another bandwidth, AM against FM, a sub-tone, tail elimination, the APRS data
 /// set-up), so REG_30 never goes to 0 (its bit 9 is the AF DAC: clearing it clicks in the shared amplifier, even
 /// through a muted chip). Anything else (the audio closed, or the chip not receiving), the full order.
-pub fn rx_order(light: Option<bool>, receiving: bool, was: Option<&RxSetup>, next: &RxSetup, audio_open: bool) -> RxOrder {
+pub fn rx_order(
+    light: Option<bool>,
+    receiving: bool,
+    was: Option<&RxSetup>,
+    next: &RxSetup,
+    audio_open: bool,
+) -> RxOrder {
     match (light, was) {
         (Some(same), Some(p)) if receiving && light_ok(p, next) => RxOrder::Light { mute: !same },
         (_, Some(_)) if receiving && audio_open => RxOrder::Changed,
@@ -195,7 +204,13 @@ pub fn audio_open(route_open: bool, speaker_on: bool, beside_bcast: bool) -> boo
 }
 
 /// The receive tune in the order [`rx_order`] chose (`was`: the chip's last receive set-up).
-pub fn rx_retune<B: Bus>(bk: &mut Bk4829<B>, order: RxOrder, was: Option<&RxSetup>, s: &RxSetup, sq: Option<(u16, u16)>) {
+pub fn rx_retune<B: Bus>(
+    bk: &mut Bk4829<B>,
+    order: RxOrder,
+    was: Option<&RxSetup>,
+    s: &RxSetup,
+    sq: Option<(u16, u16)>,
+) {
     match (order, was) {
         (RxOrder::Light { mute }, _) => retune_light(bk, s, sq, mute),
         (RxOrder::Changed, Some(p)) => retune_changed(bk, p, s, sq),
@@ -207,7 +222,10 @@ pub fn rx_retune<B: Bus>(bk: &mut Bk4829<B>, order: RxOrder, was: Option<&RxSetu
 /// same (FM or AM alike: a watch turn between two AM slots on one chip is as light as between two FM ones, BCR-23.1,
 /// ferrite#179). Anything else takes [`tune_rest_sq`]'s full order.
 pub fn light_ok(was: &RxSetup, next: &RxSetup) -> bool {
-    RxSetup { freq: next.freq, ..*was } == *next
+    RxSetup {
+        freq: next.freq,
+        ..*was
+    } == *next
 }
 
 /// APRS-55 (decision 309): REG_2B for the APRS slot's FM receive (1 = off): bit 10 the 300 Hz high-pass and bit 8
@@ -244,7 +262,14 @@ pub trait Delay {
 /// task's record), None if it is asleep: then they come on here, at `now`. Whatever is left of `settle.wake_ms`
 /// since then is waited before [`tune_rest`] (nothing for a chip woken a tick early by the hop, or long awake).
 /// Returns the wake time to keep.
-pub async fn tune_settled<B: Bus, D: Delay>(bk: &mut Bk4829<B>, d: &mut D, s: &RxSetup, settle: Settle, woke: Option<u32>, now: u32) -> u32 {
+pub async fn tune_settled<B: Bus, D: Delay>(
+    bk: &mut Bk4829<B>,
+    d: &mut D,
+    s: &RxSetup,
+    settle: Settle,
+    woke: Option<u32>,
+    now: u32,
+) -> u32 {
     let (at, left) = wake_start(bk, settle, woke, now);
     if left > 0 {
         d.ms(left).await;
@@ -255,7 +280,12 @@ pub async fn tune_settled<B: Bus, D: Delay>(bk: &mut Bk4829<B>, d: &mut D, s: &R
 
 /// [`tune_settled`]'s first half (the Radio task runs the halves apart, around its own timer): REG_37's supplies
 /// on if `woke` is None, and returns (the wake time, the ms of settle left at `now`).
-pub fn wake_start<B: Bus>(bk: &mut Bk4829<B>, settle: Settle, woke: Option<u32>, now: u32) -> (u32, u32) {
+pub fn wake_start<B: Bus>(
+    bk: &mut Bk4829<B>,
+    settle: Settle,
+    woke: Option<u32>,
+    now: u32,
+) -> (u32, u32) {
     let at = woke.unwrap_or_else(|| {
         bk.wake();
         now
@@ -334,10 +364,19 @@ pub fn tone_probe<B: Bus>(bk: &mut Bk4829<B>) {
 /// (60-260 Hz only) snapped to the nearest of `ctcss` ([`snap_ctcss`]); DCS matched against `dcs` in
 /// any of its 23 rotations, normal before inverted (the complement). None if nothing usable.
 #[inline(never)] // in .slow_text (memory.x): once per probe
-pub fn heard_tone(ctcss_dhz: Option<u16>, dcs_word: Option<u32>, ctcss: &[u16], dcs: &[u16]) -> Option<u16> {
+pub fn heard_tone(
+    ctcss_dhz: Option<u16>,
+    dcs_word: Option<u32>,
+    ctcss: &[u16],
+    dcs: &[u16],
+) -> Option<u16> {
     if let Some(w) = dcs_word {
         for inverted in [false, true] {
-            let mut x = if inverted { !w & 0x7F_FFFF } else { w & 0x7F_FFFF };
+            let mut x = if inverted {
+                !w & 0x7F_FFFF
+            } else {
+                w & 0x7F_FFFF
+            };
             for _ in 0..23 {
                 // The word carries its code: data bits 0-8, then the fixed 100 in bits 9-11. Only a rotation
                 // with that marker is checked, with one codeword: at most 46 a read, not one per code.
@@ -360,8 +399,17 @@ pub fn heard_tone(ctcss_dhz: Option<u16>, dcs_word: Option<u32>, ctcss: &[u16], 
 fn snap_ctcss(d: u16, ctcss: &[u16]) -> Option<u16> {
     let near = ctcss.iter().copied().min_by_key(|&t| (t.abs_diff(d), t))?;
     // the neighbour across the reading, else (past an end) the next one inward
-    let across = |up: bool| ctcss.iter().copied().filter(move |&t| if up { t > near } else { t < near });
-    let other = if d >= near { across(true).min().or_else(|| across(false).max()) } else { across(false).max().or_else(|| across(true).min()) };
+    let across = |up: bool| {
+        ctcss
+            .iter()
+            .copied()
+            .filter(move |&t| if up { t > near } else { t < near })
+    };
+    let other = if d >= near {
+        across(true).min().or_else(|| across(false).max())
+    } else {
+        across(false).max().or_else(|| across(true).min())
+    };
     let gap = other.map_or(u16::MAX, |o| o.abs_diff(near)) as u32;
     (near.abs_diff(d) as u32 * 5 <= gap * 2).then_some(near)
 }
@@ -467,7 +515,11 @@ pub const SONDE_FSK: Fsk = Fsk {
 /// SONDE-5: in the set-up tried (`variant`, an index into `sonde::VARIANTS`): REG_58 and the sync.
 pub fn sonde_arm<B: Bus>(bk: &mut Bk4829<B>, variant: u8) {
     let v = ferrite_core::sonde::VARIANTS[variant as usize % ferrite_core::sonde::VARIANTS.len()];
-    let f = Fsk { mode: v.0, sync: v.1, ..SONDE_FSK };
+    let f = Fsk {
+        mode: v.0,
+        sync: v.1,
+        ..SONDE_FSK
+    };
     bk.fsk_setup(&f);
     bk.fsk_rx(&f);
 }
@@ -543,7 +595,11 @@ pub fn tx_setup<B: Bus>(bk: &mut Bk4829<B>, s: &TxSetup) {
     bk.fsk_off();
     bk.af_out(AfOut::Normal);
     bk.set_freq(s.freq * 10);
-    bk.bandwidth(if s.narrow { Bandwidth::Narrow } else { Bandwidth::Wide });
+    bk.bandwidth(if s.narrow {
+        Bandwidth::Narrow
+    } else {
+        Bandwidth::Wide
+    });
     match s.tone {
         0 => bk.subtone_off(),
         t if t & 0x8000 != 0 => bk.dcs_tx(t & 0x3FFF, t & 0x4000 != 0),
@@ -624,7 +680,13 @@ pub fn key_mic<B: Bus>(bk: &mut Bk4829<B>, high: bool, want: &TxExpect) -> Resul
 /// None goes back to the microphone with the key-up's AF route (REG_47 0x6142, F14). `narrow`: the keyed slot's
 /// bandwidth, for stock's REG_30 step (F3). Returns (a tone is sending, the microphone read-back is good).
 #[cfg(feature = "tx")]
-pub fn keyed_tone<B: Bus>(bk: &mut Bk4829<B>, hz: Option<u16>, dtmf: Option<char>, heard: bool, narrow: bool) -> (bool, bool) {
+pub fn keyed_tone<B: Bus>(
+    bk: &mut Bk4829<B>,
+    hz: Option<u16>,
+    dtmf: Option<char>,
+    heard: bool,
+    narrow: bool,
+) -> (bool, bool) {
     use bk4829::tx::Source;
     let sending = match (hz, dtmf) {
         (Some(hz), _) => {
@@ -711,9 +773,21 @@ pub const TX_MUTE: u16 = 1 << 15;
 /// ALC off and the TX mute clear, so DAC1's test signal reaches the modulator without the voice processing.
 /// REG_7D[5:0] is the data key-up's [`ferrite_core::vox::MIC_DATA`] from [`tx_setup`]. Returns what was there.
 #[cfg(feature = "tx")]
-pub fn tx_test_filters<B: Bus>(bk: &mut Bk4829<B>, f: ferrite_core::txfilters::Filters) -> TestRegs {
-    let was = TestRegs { r2b: bk.read(bk4829::reg::AF_FILTERS), r19: bk.read(0x19), r7d: bk.read(bk4829::reg::MIC), r50: bk.read(0x50) };
-    let bits = if f == ferrite_core::txfilters::Filters::Flat { TX_FILTERS_OFF } else { TX_HPF_OFF };
+pub fn tx_test_filters<B: Bus>(
+    bk: &mut Bk4829<B>,
+    f: ferrite_core::txfilters::Filters,
+) -> TestRegs {
+    let was = TestRegs {
+        r2b: bk.read(bk4829::reg::AF_FILTERS),
+        r19: bk.read(0x19),
+        r7d: bk.read(bk4829::reg::MIC),
+        r50: bk.read(0x50),
+    };
+    let bits = if f == ferrite_core::txfilters::Filters::Flat {
+        TX_FILTERS_OFF
+    } else {
+        TX_HPF_OFF
+    };
     bk.write(bk4829::reg::AF_FILTERS, (was.r2b & !TX_FILTERS_OFF) | bits);
     bk.write(0x19, was.r19 | MIC_AGC_OFF);
     bk.write(bk4829::reg::MIC, was.r7d | ALC_OFF);
@@ -757,8 +831,18 @@ pub struct ExtraRegs {
 /// mic sensitivity (`mic_steps` 0.5 dB steps up, at most 0x3F) and REG_40's deviation field (`deviation`, the top
 /// four bits kept). Returns what was there.
 #[cfg(all(feature = "tx", feature = "bench"))]
-pub fn tx_test_extra<B: Bus>(bk: &mut Bk4829<B>, bypass: bool, mic_steps: u8, deviation: Option<u16>) -> ExtraRegs {
-    let was = ExtraRegs { r47: bk.read(bk4829::reg::AF_OUT), r2f: bk.read(0x2F), r40: bk.read(bk4829::reg::DEVIATION), r7d: bk.read(bk4829::reg::MIC) };
+pub fn tx_test_extra<B: Bus>(
+    bk: &mut Bk4829<B>,
+    bypass: bool,
+    mic_steps: u8,
+    deviation: Option<u16>,
+) -> ExtraRegs {
+    let was = ExtraRegs {
+        r47: bk.read(bk4829::reg::AF_OUT),
+        r2f: bk.read(0x2F),
+        r40: bk.read(bk4829::reg::DEVIATION),
+        r7d: bk.read(bk4829::reg::MIC),
+    };
     if bypass {
         bk.write(bk4829::reg::AF_OUT, was.r47 | TX_AF_BYPASS);
         bk.write(0x2F, was.r2f & !TX_LIMITER);
@@ -829,8 +913,20 @@ pub struct SuiteRegs {
 /// sub-tone off (REG_51 0), so only section 6 sends one. `tone`, `tone_dev`: the key-up's [`TxSetup`] values.
 #[cfg(all(feature = "tx", feature = "bench"))]
 pub fn suite_begin<B: Bus>(bk: &mut Bk4829<B>, tone: u16, tone_dev: u8) -> SuiteRegs {
-    let filters = TestRegs { r2b: bk.read(bk4829::reg::AF_FILTERS), r19: bk.read(0x19), r7d: bk.read(bk4829::reg::MIC), r50: bk.read(0x50) };
-    let r = SuiteRegs { filters, r40: bk.read(bk4829::reg::DEVIATION), r07: bk.read(bk4829::reg::CTC), r52: bk.read(bk4829::reg::CTCSS_THRESH), tone, tone_dev };
+    let filters = TestRegs {
+        r2b: bk.read(bk4829::reg::AF_FILTERS),
+        r19: bk.read(0x19),
+        r7d: bk.read(bk4829::reg::MIC),
+        r50: bk.read(0x50),
+    };
+    let r = SuiteRegs {
+        filters,
+        r40: bk.read(bk4829::reg::DEVIATION),
+        r07: bk.read(bk4829::reg::CTC),
+        r52: bk.read(bk4829::reg::CTCSS_THRESH),
+        tone,
+        tone_dev,
+    };
     bk.subtone_off();
     r
 }
@@ -844,7 +940,11 @@ fn suite_filters<B: Bus>(bk: &mut Bk4829<B>, was: &TestRegs, f: ferrite_core::tx
         tx_test_restore(bk, was);
         return;
     }
-    let bits = if f == Filters::Flat { TX_FILTERS_OFF } else { TX_HPF_OFF };
+    let bits = if f == Filters::Flat {
+        TX_FILTERS_OFF
+    } else {
+        TX_HPF_OFF
+    };
     bk.write(bk4829::reg::AF_FILTERS, (was.r2b & !TX_FILTERS_OFF) | bits);
     bk.write(0x19, was.r19 | MIC_AGC_OFF);
     bk.write(bk4829::reg::MIC, was.r7d | ALC_OFF);
@@ -859,12 +959,23 @@ fn suite_filters<B: Bus>(bk: &mut Bk4829<B>, was: &TestRegs, f: ferrite_core::tx
 /// `afsk-bk`'s gain; the caller starts TMR5), or the sub-tone with `sub_dev` as its REG_51 gain (the calibration's
 /// byte for its kind). DAC1 and TMR5 are the caller's. `narrow`: the keyed slot's bandwidth.
 #[cfg(all(feature = "tx", feature = "bench"))]
-pub fn suite_step<B: Bus>(bk: &mut Bk4829<B>, was: &SuiteRegs, prev: Option<&ferrite_core::txsuite::Step>, next: &ferrite_core::txsuite::Step, narrow: bool, sub_dev: u8) {
+pub fn suite_step<B: Bus>(
+    bk: &mut Bk4829<B>,
+    was: &SuiteRegs,
+    prev: Option<&ferrite_core::txsuite::Step>,
+    next: &ferrite_core::txsuite::Step,
+    narrow: bool,
+    sub_dev: u8,
+) {
     use ferrite_core::txsuite::Src;
     use ferrite_core::txtest::{bk_gain, Filters, BK_SPACE_HZ, LEVEL_DEFAULT};
     let (p_src, p_filters, p_reg40) = match prev {
         Some(p) => (p.src, p.filters, p.reg40),
-        None => (Src::Dac(ferrite_core::txsuite::Dac::Silence), Filters::Voice, was.r40 & 0x0FFF),
+        None => (
+            Src::Dac(ferrite_core::txsuite::Dac::Silence),
+            Filters::Voice,
+            was.r40 & 0x0FFF,
+        ),
     };
     let sounding = |s: Src| matches!(s, Src::BkFlags | Src::BkTone(_));
     if sounding(p_src) && !sounding(next.src) || p_src == Src::BkFlags && next.src != Src::BkFlags {
@@ -878,10 +989,20 @@ pub fn suite_step<B: Bus>(bk: &mut Bk4829<B>, was: &SuiteRegs, prev: Option<&fer
         suite_filters(bk, &was.filters, next.filters);
     }
     if p_reg40 != next.reg40 & 0x0FFF {
-        bk.write(bk4829::reg::DEVIATION, (was.r40 & 0xF000) | (next.reg40 & 0x0FFF));
+        bk.write(
+            bk4829::reg::DEVIATION,
+            (was.r40 & 0xF000) | (next.reg40 & 0x0FFF),
+        );
     }
     if p_src.tones() != next.src.tones() {
-        bk.tx_on(if next.src.tones() { bk4829::tx::Source::Tones } else { bk4829::tx::Source::Mic }, !narrow);
+        bk.tx_on(
+            if next.src.tones() {
+                bk4829::tx::Source::Tones
+            } else {
+                bk4829::tx::Source::Mic
+            },
+            !narrow,
+        );
     }
     match next.src {
         Src::BkTone(hz) if p_src != next.src => bk.tone_tx(hz as u32),
@@ -965,7 +1086,12 @@ pub fn fsk_bench_rearm<B: Bus>(bk: &mut Bk4829<B>, c: &ferrite_core::fskbench::C
 /// TERM-43 `fsk tx`, on the keyed chip after the key-up's plan: tone transmit through stock's step (REG_30 0x0200
 /// wide or 0 narrow, then 0xC3FA, the mic off), the modem set up, then frame `n` loaded and sent.
 #[cfg(all(feature = "tx", feature = "bench"))]
-pub fn fsk_bench_tx_begin<B: Bus>(bk: &mut Bk4829<B>, c: &ferrite_core::fskbench::Cfg, narrow: bool, n: u16) {
+pub fn fsk_bench_tx_begin<B: Bus>(
+    bk: &mut Bk4829<B>,
+    c: &ferrite_core::fskbench::Cfg,
+    narrow: bool,
+    n: u16,
+) {
     bk.tx_on(bk4829::tx::Source::Tones, !narrow);
     bk.fsk_setup(&fsk_bench(c));
     fsk_bench_tx_frame(bk, c, n);

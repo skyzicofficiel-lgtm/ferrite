@@ -490,7 +490,7 @@ pub(crate) fn all_values() -> std::vec::Vec<([u8; 3], std::vec::Vec<std::string:
 /// that change only on the radio: PIN, region, Extend TX), and for most of them all the menu needs. A new
 /// setting is one row here (and its field, default and place in `persist.rs`).
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
-static SETTINGS: [Setting; 109 + cfg!(feature = "bench") as usize] = [
+static SETTINGS: [Setting; 102 + cfg!(feature = "bench") as usize] = [
     field!([1, 1, 0], special),
     field!([1, 2, 0], special),
     field!([1, 3, 0], scan_prio: u8, Kind::Round(SCAN_PRIOS, prio_text), Nothing),
@@ -512,13 +512,11 @@ static SETTINGS: [Setting; 109 + cfg!(feature = "bench") as usize] = [
     field!([4, 2, 2], special), // DEC-20: Decode is Pager mode
     field!([4, 2, 3], special),
     field!([4, 2, 4], special),
-    field!([4, 2, 5], pocsag_fast: u8, Kind::Pick(&crate::settings::PAGER_SPEEDS), Nothing), // DEC-23
-    field!([4, 2, 6], page_ttl: u8, Kind::Pick(&crate::settings::PAGE_TTLS), Nothing), // local build: pages' life
-    field!([4, 2, 7], flex_on: bool, Kind::Flip(&ON_OFF), Nothing),
-    field!([4, 2, 8], flex_rate: u8, Kind::Pick(&crate::settings::FLEX_RATES), Nothing),
-    field!([4, 2, 9], flex_filter: u8, Kind::Pick(&crate::settings::FLEX_FILTERS), Nothing),
-    field!([4, 2, 10], flex_alert: u8, Kind::Pick(&crate::settings::FLEX_ALERTS), Nothing),
-    field!([4, 2, 11], flex_log: bool, Kind::Flip(&ON_OFF), Nothing),
+   // field!([4, 2, 7], flex_on: bool, Kind::Flip(&ON_OFF), Nothing),
+   // field!([4, 2, 8], flex_rate: u8, Kind::Pick(&crate::settings::FLEX_RATES), Nothing),
+   // field!([4, 2, 9], flex_filter: u8, Kind::Pick(&crate::settings::FLEX_FILTERS), Nothing),
+   // field!([4, 2, 10], flex_alert: u8, Kind::Pick(&crate::settings::FLEX_ALERTS), Nothing),
+   // field!([4, 2, 11], flex_log: bool, Kind::Flip(&ON_OFF), Nothing),
     field!([4, 3, 0], dtmf_rx: bool, Kind::Flip(&ON_OFF), Nothing), // DEC-6
     field!([4, 4, 1], popups: bool, Kind::Flip(&ON_OFF), Nothing),
     field!([4, 4, 2], popup_s: u8, Kind::Level(3, 8, 1, popup_text), Nothing), // local build: 3 to 8 s

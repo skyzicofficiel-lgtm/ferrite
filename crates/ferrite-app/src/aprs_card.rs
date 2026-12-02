@@ -217,11 +217,13 @@ impl App {
             }
             Holder::Pager => {
                 // DEC-20.1: the pages since power-on; the newest one (its text only on the large card: the store)
-                if self.pages_boot == 0 {
+                
                     right.set(b"No pages yet");
-                } else {
-                    let _ = uwrite!(right, "{} page{}", self.pages_boot, if self.pages_boot == 1 { "" } else { "s" });
-                }
+                if self.last_page.0 == 0 {
+    right.set(b"No pages yet");
+} else {
+    let _ = uwrite!(right, "{} page{}", self.pages_boot, if self.pages_boot == 1 { "" } else { "s" });
+}
                 self.page_line(data, large, &mut line);
             }
             Holder::Beacon => {
@@ -337,33 +339,66 @@ impl App {
     /// DEC-20.1: the pager card's line: the newest page's capcode and age, and on the large card its text. The small
     /// card adds the pages hidden (" · 12 hidden") where it fits; before any page shown, "Listening · 12 hidden".
     fn page_line(&self, data: &dyn Data, large: bool, line: &mut Buf<48>) {
-        let hidden = if large { 0 } else { self.pages_hidden };
-        if self.pages_boot == 0 {
-            if hidden == 0 {
-                line.set(b"Listening for pages");
-            } else {
-                let _ = uwrite!(line, "Listening \u{b7} {} hidden", hidden);
-            }
-            return;
+    let hidden = if large { 0 } else { self.pages_hidden };
+
+    if self.last_page.0 == 0 {
+        if hidden == 0 {
+            line.set(b"Listening for pages");
+        } else {
+            let _ = uwrite!(line, "Listening · {} hidden", hidden);
         }
-        let (cap, at) = self.last_page;
-        let mut a = Buf::<12>::new();
-        age_text(self.now.wrapping_sub(at) / 1000, &mut a);
-        let _ = uwrite!(line, "{} \u{b7} {}", cap, Txt(a.as_bytes()));
-        if hidden > 0 {
-            let mut l = *line;
-            let _ = uwrite!(l, " \u{b7} {} hidden", hidden);
-            if ferrite_ui::gfx::text4_width(l.as_bytes(), &ferrite_ui::assets::UI_12) <= PAGER_LINE_W {
-                *line = l;
-            }
-        }
-        if large {
-            let n = data.events().min(64);
-            if let Some(e) = (0..n).filter_map(|i| data.event(i)).find(|e| e.src == crate::data::Src::Pocsag && e.id == cap) {
-                let _ = uwrite!(line, ": {}", Txt(e.text.as_bytes()));
-            }
+        return;
+    }
+
+    let (cap, at) = self.last_page;
+    let mut a = Buf::<12>::new();
+    age_text(self.now.wrapping_sub(at) / 1000, &mut a);
+    let _ = uwrite!(line, "{} · {}", cap, Txt(a.as_bytes()));
+
+    if hidden > 0 {
+        let mut l = *line;
+        let _ = uwrite!(l, " · {} hidden", hidden);
+
+        if ferrite_ui::gfx::text4_width(
+            l.as_bytes(),
+            &ferrite_ui::assets::UI_12,
+        ) <= PAGER_LINE_W {
+            *line = l;
+        } else {
+            line.clear();
+            let _ = uwrite!(line, "Listening · {} hidden", hidden);
         }
     }
+
+    if large {
+        let n = data.events().min(64);
+        if let Some(e) = (0..n)
+            .filter_map(|i| data.event(i))
+            .find(|e| e.src == crate::data::Src::Pocsag && e.id == cap)
+        {
+            let _ = uwrite!(line, ": {}", Txt(e.text.as_bytes()));
+        }
+    }
+}
+
+if hidden > 0 {
+    let mut l = *line;
+    let _ = uwrite!(l, " · {} hidden", hidden);
+
+    if ferrite_ui::gfx::text4_width(
+        l.as_bytes(),
+        &ferrite_ui::assets::UI_12,
+    ) <= PAGER_LINE_W {
+        *line = l;
+    } else {
+        line.clear();
+        let _ = uwrite!(line, "Listening · {} hidden", hidden);
+    }
+}
+
+if large {
+    ...
+}
 
     /// APRS-17.10: "Nothing since power-on" while the heard list holds only stations from before it, else "Nothing
     /// heard yet".

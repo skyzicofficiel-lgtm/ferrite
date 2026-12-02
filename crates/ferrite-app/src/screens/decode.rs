@@ -24,7 +24,7 @@ use ferrite_ui::text::Buf;
 use ufmt::uwrite;
 
 /// The decoders, in ◀▶'s order.
-pub const MODES: [&str; 3] = ["Sondes", "SSTV", "FLEX"];
+pub const MODES: [&str; 2] = ["Sondes", "SSTV"];
 /// SSTV: Ferrite's own SSTV screen, opened from here.
 /// SONDE-1 (local build): RS41 radiosondes.
 /// SSTV: Ferrite's own SSTV screen, opened from here.

@@ -12,9 +12,16 @@ impl Radio {
     /// the packet tones are its, not DTMF's.
     pub(super) fn dtmf_tick(&mut self, now: u32, sq: &[bool; 2]) {
         if !self.live.tx.keyed {
-            let home = [0u8, 1].map(|n| self.has(n) && self.tuned[n as usize].is_some_and(|(s, _)| (s as usize) < SLOTS));
+            let home = [0u8, 1].map(|n| {
+                self.has(n) && self.tuned[n as usize].is_some_and(|(s, _)| (s as usize) < SLOTS)
+            });
             // the bench's FSK test (TERM-43) takes its chip on the table: DTMF detection waits there meanwhile
-            let want = ferrite_core::chipown::dtmf_want(self.dtmf_on, self.aprs_slots != 0, home, self.same.chip);
+            let want = ferrite_core::chipown::dtmf_want(
+                self.dtmf_on,
+                self.aprs_slots != 0,
+                home,
+                self.same.chip,
+            );
             let acts = self.own_step(Use::Dtmf, want);
             for n in 0..2u8 {
                 match acts[n as usize] {
@@ -22,7 +29,9 @@ impl Radio {
                     Act::Keep => {}
                     _ => continue,
                 }
-                let Some((s, _)) = self.tuned[n as usize] else { continue };
+                let Some((s, _)) = self.tuned[n as usize] else {
+                    continue;
+                };
                 let mut bk = self.chip(n);
                 if bk.interrupts() & int::DTMF != 0 && sq[n as usize] {
                     let code = bk.dtmf_index();

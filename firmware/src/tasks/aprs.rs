@@ -41,11 +41,19 @@ const TXDELAY_10MS: u8 = 30;
 enum Tx {
     Idle,
     /// [`Aprs::frame`] (a `what`) waits for a clear moment (APRS-10, APRS-29).
-    Clearing { what: &'static str },
+    Clearing {
+        what: &'static str,
+    },
     /// Keyed for [`Aprs::frame`] (a `what`: a beacon goes on APRS-53's Sent page, a KISS frame on the KISS
     /// card's count), waiting for the Radio task; its refusal count when asked (TX-50: a new one is ours).
-    Keying { at_ms: u32, what: &'static str, refusals: u8 },
-    Playing { at_ms: u32 },
+    Keying {
+        at_ms: u32,
+        what: &'static str,
+        refusals: u8,
+    },
+    Playing {
+        at_ms: u32,
+    },
 }
 
 pub struct Aprs {
@@ -69,8 +77,30 @@ pub struct Aprs {
 
 impl Aprs {
     pub fn new() -> Self {
-        let params = kiss::Params { tx_delay: TXDELAY_10MS, ..kiss::Params::default() };
-        Aprs { on: false, last_s: u32::MAX, tx: Tx::Idle, frame: Frame { len: 0, txdelay_10ms: 0, fx25: 0, level: 1, b: [0; FRAME_MAX] }, kiss: kiss::Decoder::new(), params, kiss_q: None, kiss_queued: false, kiss_at: 0, access: kiss::Access::default(), clear: ClearWait::default(), seed: 0x2545_F491 }
+        let params = kiss::Params {
+            tx_delay: TXDELAY_10MS,
+            ..kiss::Params::default()
+        };
+        Aprs {
+            on: false,
+            last_s: u32::MAX,
+            tx: Tx::Idle,
+            frame: Frame {
+                len: 0,
+                txdelay_10ms: 0,
+                fx25: 0,
+                level: 1,
+                b: [0; FRAME_MAX],
+            },
+            kiss: kiss::Decoder::new(),
+            params,
+            kiss_q: None,
+            kiss_queued: false,
+            kiss_at: 0,
+            access: kiss::Access::default(),
+            clear: ClearWait::default(),
+            seed: 0x2545_F491,
+        }
     }
 
     /// A byte from the KISS port, the cable or Bluetooth (KISS-6; TERM-2's route on the cable).
@@ -80,7 +110,13 @@ impl Aprs {
         // acts; settings change `params`, and hardware commands (PTT tests, a frequency set, a save) do nothing
         if let Some(d) = ferrite_app::aprs_live::kiss_frame(&r, &mut self.params) {
             if self.kiss_q.is_none() {
-                let mut f = Frame { len: d.len() as u16, txdelay_10ms: self.params.tx_delay, fx25: 0, level: 1, b: [0; FRAME_MAX] };
+                let mut f = Frame {
+                    len: d.len() as u16,
+                    txdelay_10ms: self.params.tx_delay,
+                    fx25: 0,
+                    level: 1,
+                    b: [0; FRAME_MAX],
+                };
                 f.b[..d.len()].copy_from_slice(d);
                 self.kiss_q = Some(f);
                 self.kiss_queued = true;
@@ -109,9 +145,18 @@ impl Aprs {
 
     /// One turn of the UI task's loop.
     #[inline(never)] // its frames and buffers in its own stack frame, not the UI task's (SBAR-23)
-    pub fn poll(&mut self, app: &mut App, store: &Store, live: &LiveAll, dev: &ferrite_core::msg::Device, now_ms: u32) {
+    pub fn poll(
+        &mut self,
+        app: &mut App,
+        store: &Store,
+        live: &LiveAll,
+        dev: &ferrite_core::msg::Device,
+        now_ms: u32,
+    ) {
         let extra = &store.extra;
-        extra.aprs.readings(dev.battery_mv, dev.mcu_temp, app.aprs_freq()); // APRS-54: the values in our position reports
+        extra
+            .aprs
+            .readings(dev.battery_mv, dev.mcu_temp, app.aprs_freq()); // APRS-54: the values in our position reports
         let me = app.aprs_call(); // APRS-30: callsign and SSID
         extra.set_callsign(me.as_bytes());
         // KISS-6: the cable (0 9 2 3 on KISS, or 0 5 8 on Cable) or Bluetooth (0 5 8, with Bluetooth on).
@@ -121,20 +166,28 @@ impl Aprs {
         let send = app.aprs_sending();
         let sat_aprs = app.sat_aprs_wanted(); // SAT-APRS (local build): the ISS's APRS on the pass page
         let paused = app.auto_tx_paused(); // TX-51: HF mode, the scope, the counter, tone search, the satellite screen
-       let on = app.aprs_on();
-let send = app.aprs_sending();
-let sat_aprs = app.sat_aprs_wanted();
-let paused = app.auto_tx_paused();
+        let on = app.aprs_on();
+        let send = app.aprs_sending();
+        let sat_aprs = app.sat_aprs_wanted();
+        let paused = app.auto_tx_paused();
 
-let decode = on || kiss_on || app.aprs_flag_decode() || sat_aprs; // APRS-22
- // KISS-13: a client's frame doesn't outlive KISS (nor wait in Low Power Mode, PWR-24).
+        let decode = on || kiss_on || app.aprs_flag_decode() || sat_aprs; // APRS-22
+                                                                          // KISS-13: a client's frame doesn't outlive KISS (nor wait in Low Power Mode, PWR-24).
         if !kiss_on {
             self.kiss_q = None;
         }
         if core::mem::take(&mut self.kiss_queued) {
             self.kiss_at = now_ms;
         }
-        if decode != self.on && DSP.try_send(DspCmd::Decoder(if decode { DecoderKind::Afsk } else { DecoderKind::Off })).is_ok() {
+        if decode != self.on
+            && DSP
+                .try_send(DspCmd::Decoder(if decode {
+                    DecoderKind::Afsk
+                } else {
+                    DecoderKind::Off
+                }))
+                .is_ok()
+        {
             self.on = decode;
         }
         // Seconds since power-on from the 64-bit count, never going back: `now_ms / 1000` went back to 0 after 49.7
@@ -162,7 +215,11 @@ let decode = on || kiss_on || app.aprs_flag_decode() || sat_aprs; // APRS-22
                     let Some(d) = block.decode() else {
                         super::dsp::FX25_FAILED.fetch_add(1, core::sync::atomic::Ordering::Relaxed); // APRS-56
                         if app.settings().decode_log {
-                            let mut e = log_event(app.aprs_freq(), b"?", b"Not decoded: FX.25 block, too many errors");
+                            let mut e = log_event(
+                                app.aprs_freq(),
+                                b"?",
+                                b"Not decoded: FX.25 block, too many errors",
+                            );
                             e.unread = false;
                             store.log(&e);
                         }
@@ -177,7 +234,11 @@ let decode = on || kiss_on || app.aprs_flag_decode() || sat_aprs; // APRS-22
             };
             if kiss_on {
                 extra.kiss_heard(); // APRS-17.2: the KISS card's count
-                let out = if kiss_cable { &crate::chan::TERM_OUT } else { &crate::chan::BT_OUT };
+                let out = if kiss_cable {
+                    &crate::chan::TERM_OUT
+                } else {
+                    &crate::chan::BT_OUT
+                };
                 // decision 290: held against the DSP task's audio frames, as every thread-mode writer of TERM_OUT
                 crate::chan::term_out_locked(|| {
                     kiss::encode(0, f, |b| {
@@ -206,10 +267,21 @@ let decode = on || kiss_on || app.aprs_flag_decode() || sat_aprs; // APRS-22
                 store.heard_row(&s);
             }
             // APRS-32: a retry heard again after a power cycle is in the store already (acked all the same).
-            if let Some((from, text)) = rx.inbound.filter(|(f, t)| !store.message_heard(f.as_bytes(), rx.inbound_id.as_bytes(), t.as_bytes())) {
+            if let Some((from, text)) = rx.inbound.filter(|(f, t)| {
+                !store.message_heard(f.as_bytes(), rx.inbound_id.as_bytes(), t.as_bytes())
+            }) {
                 app.notify_message(from.as_bytes(), text.as_bytes()); // INBOX-3.1
-                store.message_to_us(from.as_bytes(), text.as_bytes(), rx.inbound_id.as_bytes(), rx.inbound_to.as_bytes());
-                store.log(&log_event(app.aprs_freq(), from.as_bytes(), text.as_bytes())); // INBOX-6
+                store.message_to_us(
+                    from.as_bytes(),
+                    text.as_bytes(),
+                    rx.inbound_id.as_bytes(),
+                    rx.inbound_to.as_bytes(),
+                );
+                store.log(&log_event(
+                    app.aprs_freq(),
+                    from.as_bytes(),
+                    text.as_bytes(),
+                )); // INBOX-6
             }
             // APRS-6.4: a message to everyone: a quiet toast, and the event log ("To CQ: ...")
             if let Some((from, to, text)) = rx.notice {
@@ -229,7 +301,11 @@ let decode = on || kiss_on || app.aprs_flag_decode() || sat_aprs; // APRS-22
             }
             if let Some(by) = rx.echo {
                 msgs::digipeated(app, by.as_bytes()); // APRS-36
-                store.log(&log_event(app.aprs_freq(), by.as_bytes(), b"digipeated our frame")); // APRS-36.1: findable later
+                store.log(&log_event(
+                    app.aprs_freq(),
+                    by.as_bytes(),
+                    b"digipeated our frame",
+                )); // APRS-36.1: findable later
             }
             if rx.changed || rx.state.is_some() {
                 extra.changed();
@@ -239,7 +315,10 @@ let decode = on || kiss_on || app.aprs_flag_decode() || sat_aprs; // APRS-22
         // none without room for it (APRS-13.3) or a callsign to send as (APRS-8).
         if let Some(to) = extra.aprs.reply_now(now_s) {
             let cfg = extra.cfg();
-            if !me.is_empty() && extra.aprs.room() && store.message_in(false, to.as_bytes(), cfg.reply_text(), 0) {
+            if !me.is_empty()
+                && extra.aprs.room()
+                && store.message_in(false, to.as_bytes(), cfg.reply_text(), 0)
+            {
                 extra.aprs.send(to.as_bytes(), cfg.reply_text());
             }
         }
@@ -248,7 +327,9 @@ let decode = on || kiss_on || app.aprs_flag_decode() || sat_aprs; // APRS-22
             // never keyed on C's own channel.
             &Tx::Clearing { what } if !send.may_send(what) => self.tx = Tx::Idle,
             // TX-51.2: an ack or a digipeat would be stale once the mode ends: dropped
-            &Tx::Clearing { what: "Ack" | "Digipeat" } if paused => self.tx = Tx::Idle,
+            &Tx::Clearing {
+                what: "Ack" | "Digipeat",
+            } if paused => self.tx = Tx::Idle,
             // TX-24.2: another key-up under way (an SSTV picture, PTT): waited out, not timed against the channel;
             // TX-51.1: so is HF mode, the scope, the counter, tone search or the satellite screen
             Tx::Clearing { .. } if app.tx_busy() || paused => {}
@@ -258,7 +339,20 @@ let decode = on || kiss_on || app.aprs_flag_decode() || sat_aprs; // APRS-22
                 match self.clear.poll(now_ms, busy, r) {
                     Clear::Wait => {}
                     Clear::Send => {
-                        self.tx = if transmit::data_key(app, SLOT_C, extra.cfg().power, what.as_bytes()) { Tx::Keying { at_ms: now_ms, what, refusals: live.tx.refusals } } else { Tx::Idle };
+                        self.tx = if transmit::data_key(
+                            app,
+                            SLOT_C,
+                            extra.cfg().power,
+                            what.as_bytes(),
+                        ) {
+                            Tx::Keying {
+                                at_ms: now_ms,
+                                what,
+                                refusals: live.tx.refusals,
+                            }
+                        } else {
+                            Tx::Idle
+                        };
                     }
                     Clear::GiveUp => {
                         let w = what.as_bytes();
@@ -268,7 +362,11 @@ let decode = on || kiss_on || app.aprs_flag_decode() || sat_aprs; // APRS-22
                     }
                 }
             }
-            &Tx::Keying { at_ms, what, refusals } => {
+            &Tx::Keying {
+                at_ms,
+                what,
+                refusals,
+            } => {
                 if live.tx.keyed && live.tx.slot == SLOT_C {
                     AFSK_TX.signal(self.frame);
                     if what == "Beacon" {
@@ -307,7 +405,11 @@ let decode = on || kiss_on || app.aprs_flag_decode() || sat_aprs; // APRS-22
             // KISS-13: a frame the channel stays busy for gives up after APRS-10's 5 s (the client resends as it
             // sees fit), so it neither waits for ever nor holds back the frames after it.
             // TX-51.3 (HF-7): one that waited out a paused mode is refused with the reason.
-            Tx::Idle if kiss_on && self.kiss_q.is_some() && now_ms.wrapping_sub(self.kiss_at) >= CLEAR_WAIT_MS => {
+            Tx::Idle
+                if kiss_on
+                    && self.kiss_q.is_some()
+                    && now_ms.wrapping_sub(self.kiss_at) >= CLEAR_WAIT_MS =>
+            {
                 self.kiss_q = None;
                 if let Some(why) = app.auto_tx_pause() {
                     transmit::not_sent(app, b"KISS", why.as_bytes());
@@ -320,7 +422,11 @@ let decode = on || kiss_on || app.aprs_flag_decode() || sat_aprs; // APRS-22
                 if self.access.may_send(&self.params, now_ms, busy, r) {
                     self.frame = self.kiss_q.take().unwrap();
                     if transmit::data_key(app, SLOT_C, extra.cfg().power, b"KISS") {
-                        self.tx = Tx::Keying { at_ms: now_ms, what: "KISS", refusals: live.tx.refusals };
+                        self.tx = Tx::Keying {
+                            at_ms: now_ms,
+                            what: "KISS",
+                            refusals: live.tx.refusals,
+                        };
                     }
                 }
             }
@@ -334,7 +440,15 @@ let decode = on || kiss_on || app.aprs_flag_decode() || sat_aprs; // APRS-22
                 let relay_ok = txplan::relay_ok(app.tuned_freq(app.active()), app.aprs_freq());
                 let cfg = extra.cfg();
                 let mut out = [0u8; FRAME_MAX];
-                let t = extra.aprs.tick(now_s, send, relay_ok, me.as_bytes(), app.beacon_fix(extra.fix()), &cfg, &mut out);
+                let t = extra.aprs.tick(
+                    now_s,
+                    send,
+                    relay_ok,
+                    me.as_bytes(),
+                    app.beacon_fix(extra.fix()),
+                    &cfg,
+                    &mut out,
+                );
                 for (peer, text, st) in t.states.into_iter().flatten() {
                     store.message_state(peer.as_bytes(), text.as_bytes(), st);
                 }
@@ -344,7 +458,13 @@ let decode = on || kiss_on || app.aprs_flag_decode() || sat_aprs; // APRS-22
                 if t.len > 0 {
                     // APRS-45: our own frames as FX.25 when 0 5 9 5 says so (a digipeat goes out plain).
                     // APRS-48, APRS-49: 0 5 9 3's delay and 0 5 9 4's level for our own frames (KISS's frames keep the host's)
-                    self.frame = Frame { len: t.len as u16, txdelay_10ms: cfg.txdelay_10ms(), fx25: cfg.fx25_for(t.what), level: cfg.tx_level.min(2), b: [0; FRAME_MAX] };
+                    self.frame = Frame {
+                        len: t.len as u16,
+                        txdelay_10ms: cfg.txdelay_10ms(),
+                        fx25: cfg.fx25_for(t.what),
+                        level: cfg.tx_level.min(2),
+                        b: [0; FRAME_MAX],
+                    };
                     self.frame.b[..t.len].copy_from_slice(&out[..t.len]);
                     self.clear.start(now_ms);
                     self.tx = Tx::Clearing { what: t.what };
@@ -364,5 +484,17 @@ let decode = on || kiss_on || app.aprs_flag_decode() || sat_aprs; // APRS-22
 }
 
 fn log_event(freq: ferrite_core::freq::Freq10, name: &[u8], text: &[u8]) -> Event {
-    Event { src: Src::Aprs, ago_s: 0, freq, slot: SLOT_C, unread: true, id: 0, x: 0, y: 0, pos: None, name: Buf::from(name), text: Buf::from(text) }
+    Event {
+        src: Src::Aprs,
+        ago_s: 0,
+        freq,
+        slot: SLOT_C,
+        unread: true,
+        id: 0,
+        x: 0,
+        y: 0,
+        pos: None,
+        name: Buf::from(name),
+        text: Buf::from(text),
+    }
 }

@@ -57,7 +57,8 @@ impl Flow {
         if waiting == 0 {
             self.sync = false;
         }
-        if !self.sync && waiting >= Self::XOFF_AT && (!self.held || self.since >= Self::XOFF_AGAIN) {
+        if !self.sync && waiting >= Self::XOFF_AT && (!self.held || self.since >= Self::XOFF_AGAIN)
+        {
             (self.held, self.since) = (true, 0);
             Some(Self::XOFF)
         } else if self.held && waiting <= Self::XON_AT {
@@ -139,7 +140,10 @@ mod tests {
         let mut t = 0usize;
         while sent < total || waiting > 0 {
             t += 1;
-            assert!(t < 10_000_000, "stuck: sent {sent}, waiting {waiting}, paused {paused}");
+            assert!(
+                t < 10_000_000,
+                "stuck: sent {sent}, waiting {waiting}, paused {paused}"
+            );
             // one byte time on the wire
             if let Some((at, p)) = change {
                 if t >= at {
@@ -190,7 +194,10 @@ mod tests {
             assert!(xoffs > 1, "{late}: {xoffs}");
         }
         let (lost, _) = feed(5_300, 600, 575, true);
-        assert!(lost > 0, "a host later than the room is beyond any threshold");
+        assert!(
+            lost > 0,
+            "a host later than the room is beyond any threshold"
+        );
         // a host that never stops: XOFF keeps coming, every 64 bytes
         let (lost, xoffs) = feed(5_300, 0, 575, false);
         assert!(lost > 0 && xoffs > 50, "{lost} {xoffs}");

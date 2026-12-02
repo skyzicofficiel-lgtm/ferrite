@@ -667,8 +667,6 @@
   | set 0 4 2 2 Off                   # Decode
   | set 0 4 2 3 439.987               # Frequency
   | set 0 4 2 4 None                  # Capcode filter
-  | set 0 4 2 5 1200                  # Speed
-  | set 0 4 2 6 30 min                # Auto-delete
   | set 0 4 3 On                      # DTMF decode
   | set 0 4 4 1 On                    # Popups
   | set 0 4 4 2 5 s                   # Duration
@@ -934,8 +932,6 @@
   | set 0 4 2 2 Off                   # Decode
   | set 0 4 2 3 439.987               # Frequency
   | set 0 4 2 4 None                  # Capcode filter
-  | set 0 4 2 5 1200                  # Speed
-  | set 0 4 2 6 30 min                # Auto-delete
   | set 0 4 3 On                      # DTMF decode
   | set 0 4 4 1 On                    # Popups
   | set 0 4 4 2 5 s                   # Duration

@@ -42,7 +42,6 @@ pub static SI_REV: [AtomicU8; 5] = [const { AtomicU8::new(0) }; 5];
 /// not lost.
 pub static CHECK_STATE: [AtomicU8; CHECKS] = [const { AtomicU8::new(PENDING) }; CHECKS];
 
-
 /// A boot check result: kept for the boot screen and announced on the event bus (for the log and the link).
 pub fn check(source: Source, index: u8, ok: bool) {
     CHECK_STATE[index as usize].store(if ok { PASSED } else { FAILED }, Relaxed);

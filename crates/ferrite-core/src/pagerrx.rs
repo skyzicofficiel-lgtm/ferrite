@@ -46,7 +46,16 @@ impl PagerRx {
     pub const fn new(baud: u16) -> Self {
         let mut dec = Decoder::new();
         dec.baud = baud;
-        PagerRx { dec, half: None, batch: [0; 16], n: 0, sync_left: 0, sync_hi: 0, over: false, neg: false }
+        PagerRx {
+            dec,
+            half: None,
+            batch: [0; 16],
+            n: 0,
+            sync_left: 0,
+            sync_hi: 0,
+            over: false,
+            neg: false,
+        }
     }
 
     pub fn baud(&self) -> u16 {
@@ -74,7 +83,11 @@ impl PagerRx {
                 return;
             }
             let cw = (self.sync_hi.swap_bytes() as u32) << 16 | w.swap_bytes() as u32;
-            if (cw ^ upocsag::SYNC).count_ones().min((!cw ^ upocsag::SYNC).count_ones()) > SYNC_ERRS {
+            if (cw ^ upocsag::SYNC)
+                .count_ones()
+                .min((!cw ^ upocsag::SYNC).count_ones())
+                > SYNC_ERRS
+            {
                 self.over = true; // the transmission ended: what follows is noise
                 self.dec.end(|m| found(Page::from(m)));
             } else {
@@ -98,15 +111,26 @@ impl PagerRx {
     fn flush(&mut self, found: &mut impl FnMut(Page)) {
         let words = &self.batch[..self.n as usize];
         let idle = |cw: u32| upocsag::bch::correct(cw).is_some_and(|(c, _)| c == upocsag::IDLE);
-        let (plain, inv) = (words.iter().filter(|&&c| idle(c)).count(), words.iter().filter(|&&c| idle(!c)).count());
+        let (plain, inv) = (
+            words.iter().filter(|&&c| idle(c)).count(),
+            words.iter().filter(|&&c| idle(!c)).count(),
+        );
         if plain != inv {
             self.neg = inv > plain;
         }
         for i in 0..self.n as usize {
-            let cw = if self.neg { !self.batch[i] } else { self.batch[i] };
+            let cw = if self.neg {
+                !self.batch[i]
+            } else {
+                self.batch[i]
+            };
             // all zeros (or ones) is what a stalled modem's FIFO reads back, and it passes the check as address 0:
             // taken as idle, never as a page
-            let cw = if cw == 0 || cw == u32::MAX { upocsag::IDLE } else { cw };
+            let cw = if cw == 0 || cw == u32::MAX {
+                upocsag::IDLE
+            } else {
+                cw
+            };
             self.dec.word(cw, |m| found(Page::from(m)));
         }
         self.n = 0;
@@ -165,18 +189,27 @@ mod tests {
     fn batches_to_pages_either_polarity() {
         let text = b"FERRITE PAGER TEST 1200";
         let w = page(1_234_567, 3, upocsag::encode::Content::Alpha(text));
-        assert!(w.iter().filter(|&&x| x == upocsag::SYNC).count() >= 2, "the address in frame 7: two batches");
+        assert!(
+            w.iter().filter(|&&x| x == upocsag::SYNC).count() >= 2,
+            "the address in frame 7: two batches"
+        );
         for inv in [false, true] {
             for baud in BAUDS {
                 let p = run(&w, inv, baud);
                 assert_eq!(p.len(), 1, "inv {inv}");
-                assert_eq!((p[0].capcode, p[0].function, p[0].baud), (1_234_567, 3, baud));
+                assert_eq!(
+                    (p[0].capcode, p[0].function, p[0].baud),
+                    (1_234_567, 3, baud)
+                );
                 assert_eq!(&p[0].text[..p[0].len as usize], text);
             }
         }
         let n = page(42, 0, upocsag::encode::Content::Numeric(b"5551234"));
         let p = run(&n, false, 1200);
-        assert_eq!((p[0].capcode, p[0].numeric, &p[0].text[..p[0].len as usize]), (42, true, &b"5551234"[..]));
+        assert_eq!(
+            (p[0].capcode, p[0].numeric, &p[0].text[..p[0].len as usize]),
+            (42, true, &b"5551234"[..])
+        );
     }
 
     /// A stalled FIFO's zero words make no page.
@@ -195,8 +228,15 @@ mod tests {
     /// Two bit errors in a codeword are corrected; a batch cut short ends the page with what came.
     #[test]
     fn errors_corrected() {
-        let mut w = page(1_234_567, 3, upocsag::encode::Content::Alpha(b"HELLO WORLD"));
-        let i = w.iter().position(|&x| x >> 31 == 1).expect("a message codeword");
+        let mut w = page(
+            1_234_567,
+            3,
+            upocsag::encode::Content::Alpha(b"HELLO WORLD"),
+        );
+        let i = w
+            .iter()
+            .position(|&x| x >> 31 == 1)
+            .expect("a message codeword");
         w[i] ^= 0x0000_0101;
         let p = run(&w, false, 1200);
         assert_eq!(&p[0].text[..p[0].len as usize], b"HELLO WORLD");
