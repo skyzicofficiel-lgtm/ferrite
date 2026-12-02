@@ -121,8 +121,20 @@ impl Aprs {
         let send = app.aprs_sending();
         let sat_aprs = app.sat_aprs_wanted(); // SAT-APRS (local build): the ISS's APRS on the pass page
         let paused = app.auto_tx_paused(); // TX-51: HF mode, the scope, the counter, tone search, the satellite screen
-        let decode = on || kiss_on || app.aprs_flag_decode() || sat_aprs; // APRS-22
-        // KISS-13: a client's frame doesn't outlive KISS (nor wait in Low Power Mode, PWR-24).
+       if decode != self.on
+    && DSP.try_send(
+        DspCmd::Decoder(
+            if decode {
+                DecoderKind::Afsk
+            } else {
+                DecoderKind::Off
+            }
+        )
+    ).is_ok()
+{
+    self.on = decode;
+}
+ // KISS-13: a client's frame doesn't outlive KISS (nor wait in Low Power Mode, PWR-24).
         if !kiss_on {
             self.kiss_q = None;
         }
