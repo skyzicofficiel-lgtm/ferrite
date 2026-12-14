@@ -1000,7 +1000,13 @@ pub async fn task() {
         carrier: 0,
         user_mute: 0,
         user_off: 0,
-        hints: [Hint::new(); SLOTS],
+        hints: {
+            let mut hints = [Hint::new(); SLOTS];
+            for h in &mut hints {
+                h.set_ident(true);
+            }
+            hints
+        },
         scan_tx: false,
         tone_level: 1,
         #[cfg(feature = "tx")]

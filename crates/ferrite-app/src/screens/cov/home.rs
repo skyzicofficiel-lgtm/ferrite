@@ -728,3 +728,35 @@ fn vdp_ctcss_precise_pixel_position() {
         );
     }
 }
+
+
+/// VDP: capture the S-meter before, during and after reception.
+#[test]
+fn vdp_rx_three_states_png() {
+    for layout in [0u8, 1u8, 2u8] {
+        let mut t = T::ready();
+        t.app.set_layout(layout);
+        let a = t.app.active as usize;
+
+        for (state, dbm, open) in [
+            ("idle", -121i16, false),
+            ("rx", -85i16, true),
+            ("after", -121i16, false),
+        ] {
+            t.live.slots[a].rssi = dbm;
+            t.live.slots[a].squelch_open = open;
+            t.live.slots[a].carrier = open;
+
+            t.wait(if state == "after" { 2500 } else { 300 });
+
+            let path = std::format!(
+                "{}/../../target/vdp-rx-{}-{}.ppm",
+                env!("CARGO_MANIFEST_DIR"),
+                layout,
+                state
+            );
+
+            t.fb.write_ppm(std::path::Path::new(&path)).unwrap();
+        }
+    }
+}

@@ -416,3 +416,44 @@ mod tests {
         assert_eq!(h.tick(400, F, 0, true, true, true), Act::Restore);
     }
 }
+
+#[cfg(test)]
+mod vdp_scope_tests {
+    use super::*;
+
+    const F: Freq10 = 14_652_000;
+
+    #[test]
+    fn vdp_scope_carrier_starts_and_restores_probe() {
+        let mut h = Hint::new();
+        h.set_ident(true);
+
+        // Open slot: carrier must remain for 300 ms.
+        assert_eq!(h.tick(0, F, 0, true, true, true), Act::None);
+        assert_eq!(h.tick(200, F, 0, true, true, true), Act::None);
+        assert_eq!(h.tick(300, F, 0, true, true, true), Act::Start);
+
+        // Detector reports a received CTCSS.
+        assert_eq!(h.found(400, 885), Act::Restore);
+        assert_eq!(h.heard, 885);
+        assert!(!h.probing());
+
+        // A matching configured RX tone does not start a probe.
+        let mut matched = Hint::new();
+        matched.set_ident(true);
+        assert_eq!(matched.tick(0, F, 885, true, true, true), Act::None);
+        assert_eq!(matched.tick(600, F, 885, true, true, true), Act::None);
+
+        // A different received tone with closed tone squelch:
+        // wait 500 ms before probing.
+        let mut mismatch = Hint::new();
+        mismatch.set_ident(true);
+        assert_eq!(mismatch.tick(0, F, 1000, true, false, true), Act::None);
+        assert_eq!(mismatch.tick(400, F, 1000, true, false, true), Act::None);
+        assert_eq!(mismatch.tick(500, F, 1000, true, false, true), Act::Start);
+
+        // Carrier disappears: restore the configured detector.
+        assert_eq!(mismatch.tick(600, F, 1000, false, false, true), Act::Restore);
+        assert!(!mismatch.probing());
+    }
+}
