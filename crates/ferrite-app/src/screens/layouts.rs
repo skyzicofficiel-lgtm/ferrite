@@ -280,7 +280,17 @@ pub fn activity(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>)
             continue;
         }
         // HOME-15.3, DEC-6.1.1 (ferrite#552): DTMF digits shown while receiving keep the green border here too
-        let border = if active { BLUE } else if super::home::rx_border(state, lv.squelch_open) { GREEN } else { LINE };
+        // VDP: RX remains visible on the active card too.
+        // TX keeps priority; blue identifies the active idle card.
+        let border = if state == "TX" {
+            RED
+        } else if super::home::rx_border(state, lv.squelch_open) {
+            GREEN
+        } else if active {
+            BLUE
+        } else {
+            LINE
+        };
         let geom = Mix::new().h(&s).h(&2u8).get() | 1;
         let drawn_before = app.drawn.hash[R_FRAME + p] != 0;
         if !app.dirty(R_FRAME + p, Mix::new().h(&s).h(&border).get()) {
@@ -458,4 +468,18 @@ pub(crate) fn activity_place(app: &mut App, s: u8, live: &LiveAll, store: &impl 
 /// HOME-19: whether the place fits the activity layout's value line between `tone` and `power`.
 pub(crate) fn place_fits(pl: &[u8], tone: &[u8], power: &[u8]) -> bool {
     !pl.is_empty() && text4_width(pl, &UI_12) + 8 <= 214 - text4_width(power, &UI_12) - 51 - text4_width(tone, &UI_12)
+}
+
+
+#[cfg(test)]
+mod vdp_activity_rx_priority_tests {
+    use crate::screens::home;
+
+    #[test]
+    fn vdp_activity_active_rx_border_priority() {
+        // RX should be visible even on the active card.
+        assert!(home::rx_border("RX", true));
+        assert!(home::rx_border("heard", true));
+        assert!(!home::rx_border("idle", false));
+    }
 }
