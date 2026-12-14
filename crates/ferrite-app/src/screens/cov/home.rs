@@ -597,3 +597,19 @@ fn meter_peak_across_the_clock_wrap() {
         assert_eq!(t.app.meter_peak(a, &t.live, 8), held, "{dt} ms after a peak at {at}");
     }
 }
+
+/// VDP: V/M switches the Pager card between POCSAG and frequency.
+#[test]
+fn vdp_pocsag_vm_toggle() {
+    let mut t = T::new();
+    t.app.set_pager(true);
+
+    t.app.active = crate::aprs::APRS_SLOT;
+    t.app.set.pager_name = true;
+
+    t.tap(Key::VfoMem);
+    assert!(!t.app.set.pager_name, "V/M must show frequency");
+
+    t.tap(Key::VfoMem);
+    assert!(t.app.set.pager_name, "V/M must show POCSAG");
+}
