@@ -323,6 +323,37 @@ impl View for SatScr {
     }
 
     fn key(self, app: &mut App, e: KeyEvent, _: &impl ChannelStore) {
+        // SAT-AUTO : appui long sur * pour suivre le satellite.
+        if e.press == Press::Long
+            && e.key == Key::Star
+            && self.opt == 0
+            && self.picker == 0
+        {
+            let sat = if self.page() == LIST {
+                nth(app, self, sel_row(app, self)).map(|p| p.sat)
+            } else {
+                Some(self.sat)
+            };
+
+            if let Some(i) = sat {
+                app.auto_cycle(i);
+            } else {
+                app.show_toast(b"No satellite here", b"", false);
+            }
+            return;
+        }
+
+        // SAT-AUTO : ouvrir SSTV au-dessus du passage satellite.
+        if e.press == Press::Long
+            && e.key == Key::Digit(0)
+            && self.opt == 0
+            && self.picker == 0
+            && self.page() != LIST
+        {
+            return app.open(super::nav::Dest::Sstv);
+        }
+
+
         // SAT-22.1: hold 2 on the pass or pointing page cycles the satellite's uplink power, as hold 2 cycles TX
         // power on home (KEY-11); the same value as the options page's, used from the next key-up.
         if e.press == Press::Long
@@ -625,7 +656,7 @@ impl View for SatScr {
 // ---- the satellite's options (SAT-22) ----
 
 /// The rows: Doppler, the uplink's power, duplex, the transponder, the trim; 1 + the row in `SatScr::opt`.
-pub(crate) const OPT_ROWS: [(&str, crate::text::Txt); 6] = [
+pub(crate) const OPT_ROWS: [(&str, crate::text::Txt); 7] = [
     ("Doppler", txt!("Both sides, or the 70 cm side only")),
     ("Uplink power", txt!("Low to start: a Yagi needs little")),
     ("Duplex", txt!("Half mutes the downlink while you talk")),
@@ -635,6 +666,7 @@ pub(crate) const OPT_ROWS: [(&str, crate::text::Txt); 6] = [
         "Lowest pass",
         txt!("Every satellite: passes peaking lower aren't listed"),
     ),
+    ("Auto follow", txt!("Follow satellite and SSTV")),
 ];
 const OPT_TRIM: u8 = 5;
 
@@ -675,6 +707,17 @@ pub(crate) fn opt_value(app: &App, sat: u8, i: u8, b: &mut Buf<16>) {
             khz(pr.trim as i32, &mut k);
             b.set(k.as_bytes());
             b.push(b"Hz");
+        }
+        7 => {
+            if app.set.iss_auto && app.auto_index() == Some(sat) {
+                b.set(if app.set.auto_sstv {
+                    b"Follow +S"
+                } else {
+                    b"Follow"
+                });
+            } else {
+                b.set(b"Off");
+            }
         }
         _ => {
             let _ = uwrite!(b, "{}\u{b0}", app.min_el());
@@ -1978,4 +2021,24 @@ mod tests {
         assert_eq!(m(14_500_004, true), "145.0000");
         assert_eq!(m(14_500_049, false), "145.000");
     }
+}
+
+
+/// Altitude en km et vitesse orbitale en km/h.
+/// Approximation pour une orbite circulaire.
+pub fn height_speed(l: &ferrite_core::sat::look::Look) -> (u32, u32) {
+    use ferrite_core::sat::fmath::{rad, sin, sqrt};
+
+    const RE: f32 = 6371.0;
+    const MU: f32 = 398_600.44;
+
+    let r = sqrt(
+        RE * RE
+        + l.range * l.range
+        + 2.0 * RE * l.range * sin(rad(l.el))
+    );
+
+    let alt = (r - RE).max(0.0);
+
+    (alt as u32, (sqrt(MU / r) * 3600.0) as u32)
 }

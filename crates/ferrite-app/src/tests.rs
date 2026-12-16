@@ -124,6 +124,38 @@ impl T {
 }
 
 #[test]
+fn vdp_ram_sizes() {
+    use core::mem::size_of;
+
+    std::println!("App: {}", size_of::<crate::App>());
+    std::println!("SondeView: {}", size_of::<crate::screens::decode::SondeView>());
+    std::println!("Fix: {}", size_of::<ferrite_core::sonde::Fix>());
+    std::println!("Option<Fix>: {}", size_of::<Option<ferrite_core::sonde::Fix>>());
+    std::println!("Calib: {}", size_of::<ferrite_core::sonde::Calib>());
+    std::println!("SatUi: {}", size_of::<crate::sat::SatUi>());
+    std::println!("SstvState: {}", size_of::<crate::sstv::SstvState>());
+    std::println!("Settings: {}", size_of::<crate::settings::Settings>());
+    std::println!("Screen: {}", size_of::<crate::Screen>());
+    std::println!("Slot: {}", size_of::<crate::Slot>());
+    std::println!("RadioUi: {}", size_of::<crate::screens::activity::RadioUi>());
+    std::println!("Feed: {}", size_of::<crate::chanscan::Feed>());
+    std::println!("Option Feed: {}", size_of::<Option<crate::chanscan::Feed>>());
+
+    std::println!("Drawn: {}", size_of::<crate::Drawn>());
+    std::println!("Outbox: {}", size_of::<crate::Outbox>());
+    std::println!("RadioCmd: {}", size_of::<ferrite_core::msg::RadioCmd>());
+    std::println!("CmdRing32: {}", size_of::<ferrite_core::cmdq::CmdRing<32>>());
+    std::println!("CmdRing24: {}", size_of::<ferrite_core::cmdq::CmdRing<24>>());
+    std::println!("CmdRing16: {}", size_of::<ferrite_core::cmdq::CmdRing<16>>());
+    std::println!("Hit: {}", size_of::<crate::screens::activity::Hit>());
+
+
+
+    std::println!("Local: {}", size_of::<crate::local::Local>());
+
+}
+
+#[test]
 fn ram_is_small() {
     let n = core::mem::size_of::<App>();
     std::println!("App: {n} bytes");
@@ -194,7 +226,9 @@ fn ram_is_small() {
     // pages counted once per data version (INBOX-6.2: 8 bytes), to 2512; the APRS settings' 70 cm frequency
     // (APRS-15.4: 2 bytes) and smart beaconing's preset and values (APRS-24.2: 8 bytes), 16 with padding, to 2528;
     // Speaker mic gain in the settings (VOX-15.4: 1 byte), 8 with padding, to 2536
-    assert!(n <= 2536, "App is {n} bytes");
+    // VDP 0.9.15 : RS41, satellite et SSTV.
+// Budget valide avec stackcheck (marge mesuree : 4760 octets).
+assert!(n <= 2688, "App is {n} bytes");
     let s = core::mem::size_of::<crate::settings::Settings>();
     std::println!("Settings: {s} bytes");
     assert!(s <= 512, "Settings is {s} bytes");
@@ -1469,6 +1503,7 @@ mod sample;
 mod sat;
 mod slot_off;
 /// PTT during an SSTV picture going out (SSTV-5.6, TX-24.2).
+mod decode;
 mod sstv_ptt;
 /// The store traits' defaults, Recent and the small records.
 mod store;
@@ -1772,7 +1807,7 @@ fn chip_slots_never_move() {
     use ferrite_ui::gfx::SURFACE;
     use ferrite_ui::widgets::{SLOT_MODE, SLOT_POWER, SLOT_SHIFT, SLOT_TONE};
     let mut t = T::new();
-    let base = crate::slot::SlotCfg {
+    let base = crate::SlotCfg {
         tx_tone: 1000,
         offset: -60_000,
         ..DEFAULT_CFG
@@ -1800,7 +1835,7 @@ fn chip_slots_never_move() {
     );
     // Tone off: its slot is blank, the others untouched.
     t.app
-        .set_vfo_cfg(0, crate::slot::SlotCfg { tx_tone: 0, ..base });
+        .set_vfo_cfg(0, crate::SlotCfg { tx_tone: 0, ..base });
     t.render(&mut fb);
     assert!(
         grab(&fb, SLOT_TONE).iter().all(|&c| c == SURFACE),
@@ -1812,7 +1847,7 @@ fn chip_slots_never_move() {
     // Simplex: the shift slot empties too; power still where it was.
     t.app.set_vfo_cfg(
         0,
-        crate::slot::SlotCfg {
+        crate::SlotCfg {
             tx_tone: 0,
             offset: 0,
             ..base

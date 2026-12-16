@@ -1614,7 +1614,7 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
     let big = s == app.active;
     let lv = live.slots[s as usize];
     // APRS-17.6 (decision 313): the APRS card's state is every card's, Muted and RX muted included
-    let (state, sc) = app.state(s, live);
+    let (state, sc) = app.display_state(s, live);
     let kind = card_kind(app, s);
     if kind == 3 {
         return off_card(app, lcd, cx, s, y, h, big);
@@ -1982,10 +1982,18 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
         } else {
             TEXT
         };
-        if app.dirty(R_INFO + p, Mix::new().h(&m).h(&t).h(&o).h(&pw).h(&pc).get()) {
+        let heard = heard_chip(&lv);
+        if app.dirty(
+            R_INFO + p,
+            Mix::new().h(&m).h(&t).h(&o).h(&pw).h(&pc)
+                .h(&lv.heard_tone).h(&lv.squelch_open).get()
+        ) {
             let cy = y + CHIP_Y;
             w::chip_slot(lcd, w::SLOT_MODE, cy, m.as_bytes(), TEXT, LINE, SURFACE);
             w::chip_slot(lcd, w::SLOT_TONE, cy, t.as_bytes(), TEXT, LINE, SURFACE);
+            if let Some((ref tone, colour)) = heard {
+                heard_box(lcd, 111, cy, tone.as_bytes(), colour, SURFACE);
+            }
             w::chip_slot(lcd, w::SLOT_SHIFT, cy, o.as_bytes(), TEXT, LINE, SURFACE);
             w::chip_slot(lcd, w::SLOT_POWER, cy, pw.as_bytes(), pc, LINE, SURFACE);
         }
@@ -2155,7 +2163,12 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
             card_tone(&cfg, &mut cols[1]);
             shift_text(&cfg, false, &mut cols[2]); // "TX 146.520" for a split
         }
-        if app.dirty(R_SUB + p, Mix::new().h(&lv.scanning).h(&cols).get()) {
+        let heard = heard_chip(&lv);
+        if app.dirty(
+            R_SUB + p,
+            Mix::new().h(&lv.scanning).h(&cols)
+                .h(&lv.heard_tone).h(&lv.squelch_open).get()
+        ) {
             // Off-screen, sent once (DISP-25).
             canvas::banded(lcd, 15, y + 51, 211, 15, SURFACE, |b| {
                 let xs: [(i32, i32); 3] = if lv.scanning {
@@ -2175,6 +2188,12 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
                             c.as_bytes(),
                             const { &w::st(&UI_12, SUB, SURFACE, Align::Left) },
                         );
+                    }
+                }
+
+                if !lv.scanning {
+                    if let Some((ref tone, colour)) = heard {
+                        heard_box(b, 107, y + 51, tone.as_bytes(), colour, SURFACE);
                     }
                 }
             });

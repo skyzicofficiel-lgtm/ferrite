@@ -2229,7 +2229,7 @@ fn all_48_skips_reach_the_radio() {
 fn night_red_quick_list_shows_the_selection() {
     let ground = |t: &T, row: i32| t.fb.at(228, 108 + 19 * row + 2);
     let mut t = T::new();
-    t.app.set.theme = crate::settings::NIGHT_RED;
+    t.app.set.theme = ferrite_ui::theme::MARINE;
     compose_to(&mut t);
     t.draw();
     let (sel, other) = (ground(&t, 0), ground(&t, 1));

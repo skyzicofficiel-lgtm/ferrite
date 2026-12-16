@@ -521,6 +521,26 @@ pub fn same_arm<B: Bus>(bk: &mut Bk4829<B>) {
 }
 
 /// Where each chip sits while counting (TSRCH-10): its band's middle, for the front end the path selects.
+pub const SONDE_FSK: Fsk = Fsk {
+    mode: 0x00C8,
+    tone_word: (ferrite_core::sonde::BAUD as u64 * 1_032_444 / 100_000) as u16,
+    tone_gain: 0,
+    preamble: 16,
+    sync: ferrite_core::sonde::SYNC,
+    sync4: true,
+    crc: 0x5665 & !(1 << 6),
+    scramble: false,
+    len: ferrite_core::sonde::LEN as u16,
+    rx_invert: false,
+};
+
+pub fn sonde_arm<B: Bus>(bk: &mut Bk4829<B>, variant: u8) {
+    let v = ferrite_core::sonde::VARIANTS[variant as usize % ferrite_core::sonde::VARIANTS.len()];
+    let f = Fsk { mode: v.0, sync: v.1, ..SONDE_FSK };
+    bk.fsk_setup(&f);
+    bk.fsk_rx(&f);
+}
+
 pub const COUNTER_TUNE: [Freq10; 2] = [mhz(146), mhz(446)];
 
 /// The SI4732's input path for its mode, as stock (BCR-20, `analysis/audio_path.md` §2): FM broadcast PA7 = PC5 = 0,

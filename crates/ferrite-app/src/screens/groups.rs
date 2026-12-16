@@ -178,6 +178,9 @@ const G3: Items = items!(
     txtc!("Receive and send pictures."),
     "ACARS||",
     txtc!("Aircraft data messages (on trial)."),
+    "Sondes||",
+    txtc!("Receive and decode RS41 radiosondes."),
+
 );
 const G4: Items = items!(
     "Event log||",
@@ -298,7 +301,7 @@ const SHORT: [&str; 9] = [
 ];
 
 /// The third-level lists, by group and item.
-pub(crate) const SUBS: [((u8, u8), Items); 24] = [
+pub(crate) const SUBS: [((u8, u8), Items); 25] = [
     ((1, 6), items!(
         "Pause time|1 min|", txtc!("# on home pauses watch this long."),
         "Direction|Up|", txtc!("Scan up or down."),
@@ -326,6 +329,10 @@ pub(crate) const SUBS: [((u8, u8), Items); 24] = [
         "Capcode filter|None|", txtc!("Only this capcode: OK types it, # clears it."),
         "Speed|1200|", txtc!("The channel's baud: ham paging is 1200."),
         "Named only|Off|", txtc!("Only pages from capcodes with a name."),
+    )),
+    ((4, 4), items!(
+        "Popups|On|", txtc!("Show a notification for each decode."),
+        "Popup time|5 s|", txtc!("Notification duration, 3 to 8 seconds."),
     )),
     ((4, 5), items!(
         "SAME|On|", txtc!("Decode weather alerts."),
@@ -737,7 +744,7 @@ pub(crate) fn all_values() -> std::vec::Vec<([u8; 3], std::vec::Vec<std::string:
 /// that change only on the radio: PIN, region, Extend TX), and for most of them all the menu needs. A new
 /// setting is one row here (and its field, default and place in `persist.rs`).
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
-static SETTINGS: [Setting; 113 + cfg!(feature = "bench") as usize] = [
+static SETTINGS: [Setting; 114 + cfg!(feature = "bench") as usize] = [
     field!([1, 1, 0], special),
     field!([1, 2, 0], special),
     field!([1, 3, 0], scan_prio: u8, Kind::Round(SCAN_PRIOS, prio_text), Nothing),
@@ -762,7 +769,8 @@ static SETTINGS: [Setting; 113 + cfg!(feature = "bench") as usize] = [
     field!([4, 2, 5], pocsag_fast: u8, pick!(crate::settings::PAGER_SPEEDS), Nothing), // DEC-23
     field!([4, 2, 6], pocsag_named: bool, Kind::Flip(&ON_OFF), Nothing),               // DEC-24.2
     field!([4, 3, 0], dtmf_rx: bool, Kind::Flip(&ON_OFF), Nothing),                    // DEC-6
-    field!([4, 4, 0], popups: bool, Kind::Flip(&ON_OFF), Nothing),
+    field!([4, 4, 1], popups: bool, Kind::Flip(&ON_OFF), Nothing),
+    field!([4, 4, 2], popup_s: u8, Kind::Level(3, 8, 1, popup_text), Nothing),
     field!([4, 5, 1], same: bool, Kind::Flip(&ON_OFF), Nothing),
     field!([5, 3, 0], special),
     field!([5, 4, 0], special), // MENU-31: typed as a frequency
@@ -2093,4 +2101,8 @@ mod shape_tests {
             );
         }
     }
+}
+
+fn popup_text(v: u8, b: &mut Buf<24>) {
+    let _ = uwrite!(b, "{} s", v);
 }

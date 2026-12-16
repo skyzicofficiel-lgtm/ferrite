@@ -1039,6 +1039,11 @@ impl App {
             ("off", DIM)
         } else if !lv.dtmf.is_empty() {
             ("DTMF", GREEN) // DEC-6.1: the card shows "DTMF 101#" ([`wide_state`])
+        } else if lv.heard_tone != 0
+            && lv.squelch_open
+            && self.slots[s as usize].cfg().rx_tone == 0
+        {
+            ("RX", GREEN)
         } else if lv.heard_tone != 0 {
             ("heard", AMBER) // TSRCH-13: the card shows "Heard 88.5" ([`heard_text`])
         } else if lv.squelch_open {
@@ -1220,5 +1225,48 @@ mod mix_tests {
             Mix::new().all(&hints).get(),
             Mix::new().all(&hints[..0]).get(),
         ]);
+    }
+}
+
+pub(crate) fn heard_chip(
+    lv: &ferrite_core::msg::SlotLive
+) -> Option<(ferrite_ui::text::Buf<16>, u16)> {
+    use ferrite_ui::gfx::{GREEN, SUB};
+    use ferrite_ui::text::Buf;
+
+    if lv.heard_tone == 0 {
+        return None;
+    }
+
+    let mut t = Buf::<16>::new();
+    crate::slot::tone_text(lv.heard_tone, &mut t);
+
+    let b = Buf::<16>::from(
+        t.as_bytes()
+            .strip_prefix(b"T ")
+            .unwrap_or(t.as_bytes())
+    );
+
+    Some((b, if lv.squelch_open { GREEN } else { SUB }))
+}
+
+pub(crate) fn heard_box(lcd: &mut impl Panel, right: i32, y: i32, t: &[u8], c: u16, bg: u16) -> i32 {
+    let bw = ferrite_ui::gfx::text4_width(t, &ferrite_ui::assets::UI_12) + 8;
+    let x = right - bw;
+    lcd.fill(x, y, bw, 15, bg);
+    w::field(lcd, x + 1, bw - 2, y + 1, y + 14, y + 11, t, &w::st(&ferrite_ui::assets::UI_12, c, bg, Align::Center));
+    lcd.frame_r(x, y, bw, 15, 1, c);
+    x
+}
+
+
+impl App {
+    /// Etat visuel VDP : RX avec une tonalite entendue.
+    pub(crate) fn display_state(
+        &self,
+        slot: u8,
+        live: &ferrite_core::msg::LiveAll,
+    ) -> (&'static str, u16) {
+        self.state(slot, live)
     }
 }

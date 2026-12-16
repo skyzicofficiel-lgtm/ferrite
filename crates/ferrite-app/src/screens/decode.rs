@@ -7,7 +7,7 @@
 //! the pictures; this page opens it, and hold OK tunes the active slot to the ISS's SSTV downlink first.
 
 use super::lists::*;
-use super::shared::{Mix, ARROWS_LR, R_ROW};
+use super::shared::{Mix, R_ROW};
 use ferrite_ui::gfx::Gfx;
 use super::{Cx, Hints, View};
 use crate::chan::ChannelStore;
@@ -32,9 +32,41 @@ pub const SONDE_GROUP: [Freq10; 9] = [40_270_000, 40_300_000, 40_370_000, 40_410
 
 /// SONDE-1: what the Sondes page shows: the last frame read (and when, the app's ms), its frequency, the frames
 /// read since the page opened, and the modem's frames that didn't read.
+/// RS41: donnees conservees pour l'affichage apres decodage.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct CompactFix {
+    pub serial: [u8; 8],
+    pub frame: u16,
+    pub pos: bool,
+    pub lat_e7: i32,
+    pub lon_e7: i32,
+    pub alt_m: i32,
+    pub climb_cms: i16,
+    pub speed_cms: u16,
+    pub course: u16,
+    pub sats: u8,
+}
+
+impl From<ferrite_core::sonde::Fix> for CompactFix {
+    fn from(f: ferrite_core::sonde::Fix) -> Self {
+        Self {
+            serial: f.serial,
+            frame: f.frame,
+            pos: f.pos,
+            lat_e7: f.lat_e7,
+            lon_e7: f.lon_e7,
+            alt_m: f.alt_m,
+            climb_cms: f.climb_cms,
+            speed_cms: f.speed_cms,
+            course: f.course,
+            sats: f.sats,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct SondeView {
-    pub fix: Option<ferrite_core::sonde::Fix>,
+    pub fix: Option<CompactFix>,
     pub at: u32,
     pub freq: Freq10,
     pub count: u16,
@@ -153,6 +185,7 @@ impl App {
                 }
                 log = Some(crate::data::Event {
                     src: Src::Sonde,
+                    part: 0,
                     ago_s: 0,
                     freq: r.freq,
                     slot: self.active,
@@ -166,7 +199,7 @@ impl App {
                 });
             }
         }
-        self.sonde = SondeView { fix: Some(f), at: self.now, freq: r.freq, count: self.sonde.count.wrapping_add(1), cal, temp, top, burst, logged, ..self.sonde };
+        self.sonde = SondeView { fix: Some(CompactFix::from(f)), at: self.now, freq: r.freq, count: self.sonde.count.wrapping_add(1), cal, temp, top, burst, logged, ..self.sonde };
         if new {
             self.show_toast(b"RS41", &f.serial, false);
         }
@@ -318,9 +351,9 @@ impl View for Decode {
 
     fn hints(self, _app: &App) -> Hints {
         if self.mode == SONDE {
-            Hints::new(&[(super::shared::ARROWS_UD, "Type"), ("*", "Modem"), ("Hold OK", "Next")])
+            crate::hints!(UD "Type", "*" "Modem", "Hold OK" "Next")
         } else {
-            Hints::new(&[(ARROWS_LR, "Mode"), ("Hold OK", "ISS"), ("BACK", "Back")])
+            crate::hints!(LR "Mode", "Hold OK" "ISS", "BACK" "Back")
         }
     }
 }
@@ -375,7 +408,7 @@ fn sonde_page(app: &mut App, lcd: &mut impl Panel, data: &dyn crate::data::Data,
                 Some(h) => {
                     let (m, deg) = dist_bearing(h, crate::data::Pos { lat, lon });
                     let mut d = Buf::<12>::new();
-                    dist_text(m, &mut d);
+                    dist_text(m, app.set.units, &mut d);
                     t.set(d.as_bytes());
                     let _ = uwrite!(r, "{}\u{b0} {}", deg, compass_name(deg));
                 }
@@ -402,5 +435,24 @@ fn sonde_page(app: &mut App, lcd: &mut impl Panel, data: &dyn crate::data::Data,
         } else {
             app.empty(lcd, b"Not in 400-406 MHz", b"Hold OK: 402.700, then the next");
         }
+    }
+}
+
+
+impl super::shared::MixIn for Decode {
+    fn mix(&self, m: super::shared::Mix) -> super::shared::Mix {
+        m.n(self.mode as u32)
+    }
+}
+
+
+impl super::shared::MixIn for SondeView {
+    fn mix(&self, m: super::shared::Mix) -> super::shared::Mix {
+        m.h(&self.kind)
+            .h(&self.variant)
+            .h(&self.syncs)
+            .h(&self.dones)
+            .h(&self.count)
+            .h(&self.bad)
     }
 }

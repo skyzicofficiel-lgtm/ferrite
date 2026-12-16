@@ -355,6 +355,8 @@ impl View for Sstv {
             }
             return;
         }
+        // VDP : une touche annule le retour automatique.
+        app.sstv.auto = 0;
         match (e.key, e.press) {
             (Key::Left, Short | Repeat) => Self::step_view(app, st, -1),
             (Key::Right, Short | Repeat) => Self::step_view(app, st, 1),
@@ -389,6 +391,8 @@ impl View for Sstv {
     }
 
     fn knob(self, app: &mut App, d: i32, st: &impl ChannelStore) {
+        // VDP : la molette rend le controle a l'utilisateur.
+        app.sstv.auto = 0;
         match self.send {
             Some(i) => {
                 app.screen = Screen::Sstv(Sstv {

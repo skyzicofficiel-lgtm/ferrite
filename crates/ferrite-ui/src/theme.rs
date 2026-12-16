@@ -27,6 +27,7 @@ pub const DAYLIGHT: u8 = 1;
 pub const NIGHT_RED: u8 = 2;
 pub const CYBERPUNK: u8 = 3;
 pub const COLOR: u8 = 4;
+pub const MARINE: u8 = 6;
 
 /// The Colour theme's colours (0 7 1 2), each at full level, its brightest channel at 0xFF so a level reads
 /// straight off the brightest channel ([`ink_on`]). Red is left to night red.
@@ -101,6 +102,7 @@ pub fn get() -> u8 {
 pub fn map(c: u16) -> u16 {
     match get() {
         CYBERPUNK => cyber(c),
+        MARINE => marine(c),
         DAYLIGHT => day(base(c)),
         COLOR => mono_in(color(), base(c)),
         NIGHT_RED => night(base(c)),
@@ -619,3 +621,76 @@ pub fn tricolour(i: u8) -> Option<u16> {
         _ => RED,
     })
 }
+
+pub fn is_token(c: u16) -> bool {
+    base(c) != c || day(c) != c || cyber(c) != c
+}
+
+
+/// VDP : conserver les couleurs propres aux cadrans.
+pub fn raw(c: u16) -> u16 {
+    if is_token(c) {
+        let d = c ^ 0x0020;
+        if is_token(d) {
+            c ^ 0x0040
+        } else {
+            d
+        }
+    } else {
+        c
+    }
+}
+
+
+// VDP THM-3 : etat du S-metre multicolore.
+#[cfg(not(any(test, feature = "std")))]
+static MIX: core::sync::atomic::AtomicBool =
+    core::sync::atomic::AtomicBool::new(false);
+
+#[cfg(any(test, feature = "std"))]
+std::thread_local! {
+    static MIX: core::cell::Cell<bool> =
+        const { core::cell::Cell::new(false) };
+}
+
+pub fn set_mix(on: bool) {
+    #[cfg(not(any(test, feature = "std")))]
+    MIX.store(on, core::sync::atomic::Ordering::Relaxed);
+
+    #[cfg(any(test, feature = "std"))]
+    MIX.with(|c| c.set(on));
+}
+
+pub fn mix() -> bool {
+    #[cfg(not(any(test, feature = "std")))]
+    return MIX.load(core::sync::atomic::Ordering::Relaxed);
+
+    #[cfg(any(test, feature = "std"))]
+    MIX.with(|c| c.get())
+}
+
+
+
+pub fn marine(c: u16) -> u16 {
+    const GROUND: u16 = rgb565(0x14, 0x2A, 0x52);
+    match if c == FREQ { VIOLET } else { base(c) } {
+        BG | BLUE_FG => GROUND,
+        SURFACE => rgb565(0x1C, 0x38, 0x6A),
+        LINE => rgb565(0x4A, 0x6A, 0xA0),
+        TEXT => WHITE,
+        SUB => rgb565(0xD0, 0xDC, 0xF0),
+        DIM => rgb565(0x8C, 0xA2, 0xC8),
+        BLUE => rgb565(0xFF, 0xD2, 0x4A),
+        GREEN => rgb565(0x6C, 0xF2, 0x8E),
+        AMBER => rgb565(0xFF, 0xB0, 0x50),
+        RED => rgb565(0xFF, 0x86, 0x86),
+        VIOLET => rgb565(0x9C, 0xE8, 0xFF),
+        FOCUS => rgb565(0x2A, 0x50, 0x90),
+        TOAST => rgb565(0x22, 0x44, 0x7C),
+        ALERT_BG => rgb565(0x4A, 0x1C, 0x30),
+        ALERT_TONE => rgb565(0xFF, 0xA0, 0xA0),
+        PASS_FILL => rgb565(0x14, 0x48, 0x44),
+        c => c,
+    }
+}
+

@@ -1147,6 +1147,11 @@ impl App {
     pub fn notify_decode(&mut self, head: &[u8], body: &[u8]) {
         if self.set.popups {
             self.notify(head, body, false);
+            if let Some(t) = self.toast.as_mut() {
+                t.until = self.now.wrapping_add(
+                    self.set.popup_s.clamp(3, 8) as u32 * 1000
+                );
+            }
         } else {
             self.log_unread = self.log_unread.saturating_add(1);
         }
@@ -1765,6 +1770,7 @@ impl App {
         }
         self.aprs_tick(store.data());
         self.radio_tick(live);
+        self.sat_sstv_tick(store);
         self.sat_tick(); // SAT-6, SAT-8, SAT-12
         self.screen.tick(self, live);
         self.remote_tick(now, store); // LINK-20: after the screen's own unkeys (TX-30, the Radio task's stops)
@@ -2147,7 +2153,7 @@ impl App {
 
     /// The watched slots: Watch's, and C while it is the APRS slot (APRS-16, KISS-9).
     pub(crate) fn watch_mask(&self) -> u8 {
-        if self.sstv.open {
+        if self.sstv.open || self.sonde_wanted() {
             return 1 << self.active; // SSTV-1: paused while the screen is open, whoever asks for the watch
         }
         if self.low_power() {

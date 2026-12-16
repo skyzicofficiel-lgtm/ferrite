@@ -45,7 +45,7 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
     let lv = live.slots[a as usize];
     let f = app.shown_freq(a, live);
     let fl = app.label(a, f); // VFO-18.2: the 8.33 kHz channel name
-    let (state, sc) = app.state(a, live);
+    let (state, sc) = app.display_state(a, live);
     // TSRCH-13: a tone hint takes the state's place, in a wider field; so does a long state (BCR-15).
     let mut ht = Buf::<24>::new();
     if wide_state(
@@ -191,6 +191,7 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
     let mut sq = Buf::<16>::new();
     app.item_text(Item::Squelch, false, &mut sq);
     v[5] = sq;
+    let heard = heard_chip(&lv);
     const LABELS: [&str; 6] = ["Mode", "Tone", "Power", "Step", "Offset", "Squelch"];
     let bcast = super::home::card_kind(app, a) == 2;
     // BCR-26: the broadcast slot's report (signal in dBuV, SNR, stereo pilot, RDS) while it plays.
@@ -257,7 +258,11 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
     }
     for (i, l) in LABELS.iter().enumerate() {
         let (x, y) = (8 + (i as i32 % 3) * 76, 96 + (i as i32 / 3) * 36);
-        if !bcast && app.dirty(3 + i, Mix::new().h(&v[i]).get()) {
+        if !bcast && app.dirty(3 + i, Mix::new()
+                .h(&v[i])
+                .h(&(if i == 1 { lv.heard_tone } else { 0 }))
+                .h(&(i == 1 && lv.squelch_open))
+                .get()) {
             w::field(
                 lcd,
                 x,
@@ -268,16 +273,30 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
                 l.as_bytes(),
                 const { &w::st(&UI_12, SUB, BG, Align::Left) },
             );
-            w::field(
-                lcd,
-                x,
-                74,
-                y + 16,
-                y + 34,
-                y + 30,
-                v[i].as_bytes(),
-                const { &w::st(&UI_12B, TEXT, BG, Align::Left) },
-            );
+            if i == 1 {
+                if let Some((ref tone, colour)) = heard {
+                    heard_box(
+                        lcd,
+                        x + 74,
+                        y + 17,
+                        tone.as_bytes(),
+                        colour,
+                        BG,
+                    );
+                } else {
+                    w::field(
+                        lcd, x, 74, y + 16, y + 34, y + 30,
+                        v[i].as_bytes(),
+                        const { &w::st(&UI_12B, TEXT, BG, Align::Left) },
+                    );
+                }
+            } else {
+                w::field(
+                    lcd, x, 74, y + 16, y + 34, y + 30,
+                    v[i].as_bytes(),
+                    const { &w::st(&UI_12B, TEXT, BG, Align::Left) },
+                );
+            }
         }
     }
     // S-meter with its scale. A broadcast slot's is the SI4732's signal on the FM screen's scale (0-70 dBuV, as
@@ -408,7 +427,7 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
     }
     // The other slots, a line each.
     for (i, o) in (0..SLOTS as u8).filter(|&o| o != a).enumerate() {
-        let (st, c) = app.state(o, live);
+        let (st, c) = app.display_state(o, live);
         let sl = app.slot(o);
         let mut t = Buf::<40>::new();
         t.push(w::freq3(app.label(o, app.shown_freq(o, live))).as_bytes());
@@ -462,7 +481,7 @@ pub fn activity(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>)
         let p = s as usize;
         let (y, h) = (25 + 82 * s as i32, 76);
         let lv = live.slots[p];
-        let (state, sc) = app.state(s, live);
+        let (state, sc) = app.display_state(s, live);
         let active = s == app.active;
         // HOME-13: while the knob turns only the active card follows, and its last minute waits too.
         if !active && app.held(R_FRAME + p) {
@@ -636,7 +655,12 @@ pub fn activity(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>)
         }
         // HOME-19: the channel's distance and direction between the tone and the power, where it fits
         let pl = activity_place(app, s, live, cx.store, &cols);
-        if app.dirty(R_SUB + p, Mix::new().h(&cols).h(&pl).get()) {
+        let heard = heard_chip(&lv);
+        if app.dirty(
+            R_SUB + p,
+            Mix::new().h(&cols).h(&pl)
+                .h(&lv.heard_tone).h(&lv.squelch_open).get()
+        ) {
             canvas::banded(lcd, 15, y + 46, 211, 15, SURFACE, |b| {
                 w::field(
                     b,
@@ -678,6 +702,12 @@ pub fn activity(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>)
                     pl.as_bytes(),
                     SURFACE,
                 );
+
+                if !lv.scanning && pl.is_empty() {
+                    if let Some((ref tone, colour)) = heard {
+                        heard_box(b, 171, y + 46, tone.as_bytes(), colour, SURFACE);
+                    }
+                }
             });
         }
         // The last minute: a bar per 1.2 s bucket heard, newest at the right, on a dotted baseline.

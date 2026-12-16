@@ -132,7 +132,7 @@ fn tone_21_round_trips() {
     );
     let mut old = crate::settings::Settings::DEFAULT;
     old.load(&mut SliceSource(
-        &v.0[..v.0.len() - crate::persist::PERMIT_BYTES - crate::persist::KEYS_DIM_AF_BYTES],
+        &v.0[..v.0.len() - crate::persist::PERMIT_BYTES - crate::persist::KEYS_DIM_AF_BYTES - 9],
     ));
     assert_eq!(
         (old.permit_on, old.permit_hz),
@@ -170,7 +170,7 @@ fn keys_dim_filters_round_trip() {
     assert_eq!(b, a);
     let mut old = crate::settings::Settings::DEFAULT;
     old.load(&mut SliceSource(
-        &v.0[..v.0.len() - crate::persist::KEYS_DIM_AF_BYTES],
+        &v.0[..v.0.len() - crate::persist::KEYS_DIM_AF_BYTES - 9],
     ));
     let d = crate::settings::Settings::DEFAULT;
     assert_eq!(
@@ -258,7 +258,7 @@ fn tone_21_5_permit_volume() {
     assert_eq!(back.permit_steps(), 2, "kept");
     let mut old = Settings::DEFAULT;
     old.load(&mut SliceSource(
-        &v.0[..v.0.len() - crate::persist::BYTES_0915],
+        &v.0[..v.0.len() - crate::persist::BYTES_0915 - 9],
     ));
     assert_eq!(old.permit_steps(), 0, "an older record: +0");
     s.permit_vol = 200;

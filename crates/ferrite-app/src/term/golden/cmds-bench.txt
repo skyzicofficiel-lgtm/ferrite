@@ -772,7 +772,8 @@
   | set 0 4 2 5 1200                  # Speed
   | set 0 4 2 6 Off                   # Named only
   | set 0 4 3 On                      # DTMF decode
-  | set 0 4 4 On                      # Popups
+  | set 0 4 4 1 On                    # Popups
+  | set 0 4 4 2 5 s                   # Popup time
   | set 0 5 3 Off                     # APRS mode
   | set 0 5 4 144.390                 # Frequency
   | set 0 5 5 1 7 Handheld            # SSID
@@ -926,7 +927,7 @@
   ! sat del N: N as sat lists it, 1-32
 > sat frob
   writes true
-  ! sat lists them; sat add pastes a TLE or OMM CSV; sat del N deletes one
+  ! sat lists them; sat add pastes a TLE or OMM CSV; sat del N; sat down N MHZ adds a downlink
 > clear
   writes true
   ! clear channels N: deletes every channel
@@ -1046,7 +1047,8 @@
   | set 0 4 2 5 1200                  # Speed
   | set 0 4 2 6 Off                   # Named only
   | set 0 4 3 On                      # DTMF decode
-  | set 0 4 4 On                      # Popups
+  | set 0 4 4 1 On                    # Popups
+  | set 0 4 4 2 5 s                   # Popup time
   | set 0 5 3 Off                     # APRS mode
   | set 0 5 4 144.390                 # Frequency
   | set 0 5 5 1 7 Handheld            # SSID

@@ -190,6 +190,8 @@ pub enum RadioCmd {
     Same(bool),
     /// POCSAG on slot C through its chip's own FSK modem at this speed, 1200 or 2400 (0: off; DEC-20, DEC-23).
     Pager(u16),
+    /// Modem RS41 : 0 off, sinon variante + 1.
+    Sonde(u8),
     /// DEC-6: the BK4829's DTMF detector on (0 4 3).
     DtmfRx(bool),
     /// HF mode: enter on a frequency and mode (as [`Param::Mode`]), retune, or leave (HF-3, HF-4). Entering
@@ -403,6 +405,7 @@ pub enum DspCmd {
     Squelch(bool),
     /// SSTV-1: the SSTV screen is open: the decoder slot is SSTV's, the capture runs (the other decoders wait).
     Sstv(bool),
+    SstvWatch(bool),
     /// SSTV-2.5: start a mode by hand (its VIS code), or stop the picture being received (0).
     SstvForce(u8),
     /// ACARS-11: the ACARS screen is open and the Radio task tuned for it: the decoder slot is the ACARS

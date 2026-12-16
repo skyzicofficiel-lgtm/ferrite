@@ -116,6 +116,7 @@ pub enum Dest {
     Sstv,
     /// B26: ACARS messages (MENU 0 3 8; on trial).
     Acars,
+    Decode,
     /// B15: frequency counter (MENU 0 3 2).
     Counter,
     /// B17: an alert (SAME, DSC distress).
@@ -262,6 +263,7 @@ impl Dest {
             Satellites => ("Satellites", "28a", "B22"),
             Sstv => ("SSTV", "27a", "B25"),
             Acars => ("ACARS", "27b", "B26"),
+            Decode => ("Sondes", "VDP", "B27"),
             Counter => ("Frequency counter", "22", "B15"),
             Alert => ("Alert", "23", "B17"),
             Crossband => ("Crossband repeater", "19", "B18"),
@@ -422,7 +424,7 @@ pub const ALL: [Dest; 74] = {
 
 /// MENU 0 paths that open a screen or a third-level list (manual Appendix A). Every other path
 /// is a plain value, edited in its group's list.
-pub const MENU0: [(&[u8], Dest); 61] = [
+pub const MENU0: [(&[u8], Dest); 63] = [
     (&[1, 6], Dest::Sub(1, 6)),
     (&[1, 4], Dest::RangePresets),
     (&[1, 5], Dest::SkipList),
@@ -439,9 +441,11 @@ pub const MENU0: [(&[u8], Dest); 61] = [
     (&[3, 6], Dest::Satellites), // SAT-1
     (&[3, 7], Dest::Sstv),       // SSTV-1
     (&[3, 8], Dest::Acars),      // ACARS-1
+    (&[3, 9], Dest::Decode),
     (&[4, 1], Dest::EventLog),
     (&[4, 2], Dest::Sub(4, 2)),
     (&[4, 2, 1], Dest::Pages), // DEC-22
+    (&[4, 4], Dest::Sub(4, 4)),
     (&[4, 5], Dest::Sub(4, 5)),
     (&[4, 5, 2], Dest::LocationCodes),
     (&[5, 9, 9], Dest::AutoReply),

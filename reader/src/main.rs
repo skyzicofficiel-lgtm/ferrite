@@ -29,6 +29,10 @@ mod restart {
     }
     /// The stop's power-switch exit (SAFE-8.1) clears the firmware's count; the reader keeps none.
     pub fn settled() {}
+
+    // VDP : compatibilite avec le sentinel partage.
+    // Le reader ne conserve pas les informations de hang.
+    pub fn hang_note(_pc: Option<u32>) {}
     /// The clock switch's hang marks (SAFE-8.5, `hal::clock`): the reader keeps none, so these do nothing.
     pub fn step_mark() -> u8 {
         0

@@ -162,6 +162,10 @@ pub const FM_STEPS: [(u16, &str); 3] = [(5, "50 kHz"), (10, "100 kHz"), (20, "20
 pub struct Settings {
     pub meter_style: u8,
     pub tx_view: u8,
+    pub iss_auto: bool,
+    pub popup_s: u8,
+    pub auto_sat: u32,
+    pub auto_sstv: bool,
     /// 0 8 6 1, capitals (SETUP-12).
     pub callsign: Text<10>,
     /// The owner card (SETUP-11): name, phone, e-mail. Entered on the radio only in setup page 4, then edited
@@ -617,6 +621,10 @@ impl Settings {
     pub const DEFAULT: Settings = Settings {
         meter_style: 0,
         tx_view: 0,
+        iss_auto: false,
+        popup_s: 5,
+        auto_sat: 25544,
+        auto_sstv: false,
         callsign: Text::EMPTY,
         owner: [Text::EMPTY; 3],
         boot_card: false,
@@ -768,6 +776,10 @@ impl Settings {
     }
 
     pub fn sanitize(&mut self) {
+        // VDP : corriger une duree Popup invalide.
+        if !(3..=8).contains(&self.popup_s) {
+            self.popup_s = Self::DEFAULT.popup_s;
+        }
         self.fixed = self.fixed.on_globe(); // GPS-3.2: a damaged or remote record's position kept on the globe
                                             // Decision 386: 0 9 2 3's KISS (3) did what 0 5 8 on Cable does: a radio saved with it keeps KISS on the cable
         if self.cable_port == 3 {

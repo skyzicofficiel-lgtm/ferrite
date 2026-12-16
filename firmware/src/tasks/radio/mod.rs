@@ -90,6 +90,7 @@ mod pager;
 #[cfg(feature = "bench")]
 mod rxbench;
 mod same;
+mod sonde;
 pub(crate) mod shadow;
 #[cfg(all(feature = "bench-extra", feature = "tx"))]
 mod synthbench;
@@ -402,6 +403,9 @@ struct Radio {
     dtmf: [ferrite_core::dtmfrx::Track; SLOTS],
     same: SameRx,
     /// DEC-23: POCSAG on slot C's chip.
+    sonde_on: bool,
+    sonde_variant: u8,
+    sonde: sonde::SondeRx,
     pager: pager::PagerState,
     /// TX-49.2 (decision 492): who has each chip's tone register, modem and mode now.
     own: Owners,
@@ -1102,6 +1106,9 @@ pub async fn task() {
             asm: Assembler::new(),
             repeats: Repeats::new(),
         },
+        sonde_on: false,
+        sonde_variant: 0,
+        sonde: sonde::SondeRx::new(),
         pager: pager::PagerState::new(),
         own: Owners::new(),
         #[cfg(feature = "bench")]

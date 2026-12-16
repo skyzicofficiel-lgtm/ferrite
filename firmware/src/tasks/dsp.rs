@@ -528,6 +528,8 @@ pub async fn task() {
     let (mut aprs, mut running) = (DecoderKind::Off, DecoderKind::Off);
     // SSTV-1, ACARS-11: the SSTV or ACARS screen has the slot while it's open
     let (mut sstv, mut acars) = (false, false);
+    let mut watch = false;
+    let mut leader = ferrite_core::sstv_watch::Leader::new();
     // LINK-13.4: receive audio for the PC, coded from the same samples the decoder gets (the `AUDIO` mode: 0 none, 1
     // µ-law, 2 or 3 the bench's raw stream, LINK-13.9). LINK-13.8: the listening stream's gain is its own, ahead of its
     // coder only (the decoders take the samples as they are).
@@ -582,11 +584,13 @@ pub async fn task() {
                 | DspCmd::Meter(_)
                 | DspCmd::Squelch(_)
                 | DspCmd::Sstv(_)
-                | DspCmd::Acars(_)),
+                | DspCmd::Acars(_)
+                | DspCmd::SstvWatch(_)),
             ) => {
                 match cmd {
                     DspCmd::Sstv(on) => sstv = on,
                     DspCmd::Acars(on) => acars = on,
+                    DspCmd::SstvWatch(on) => watch = on,
                     DspCmd::Decoder(k) => aprs = k,
                     DspCmd::Audio(mode) => {
                         if mode != listen {
@@ -637,7 +641,8 @@ pub async fn task() {
                 let want = claim != Claim::None
                     || kind != DecoderKind::Off && (kind != DecoderKind::Afsk || sq || tail != 0)
                     || listen != 0
-                    || meter_on;
+                    || meter_on
+                    || watch;
                 if want && !capturing {
                     clock::for_audio().await; // PWR-26.4: the speed first, never under a running capture
                     adc::init();
@@ -759,6 +764,12 @@ pub async fn task() {
                     // LINK-13.9: the decoders' samples as they are (no gain)
                     #[cfg(feature = "bench")]
                     Stream::Raw(r) => r.chunk(&out[..n]),
+                }
+                if watch && !sstv
+                    && out[..n].iter().fold(false, |hit, &x| leader.push(x) | hit)
+                {
+                    crate::chan::SSTV_LEADER.store(true, Relaxed);
+                    crate::chan::TERM_WAKE.signal(());
                 }
                 feed(
                     &mut slot,

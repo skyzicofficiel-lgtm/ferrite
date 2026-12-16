@@ -137,6 +137,10 @@ fn page_hash(p: &Page) -> u32 {
 }
 
 impl App {
+    pub(crate) fn pages_gone(&mut self, n: u16) {
+        self.pages_boot = self.pages_boot.saturating_sub(n);
+    }
+
     /// The pager slot: C in Pager mode (DEC-20; PWR-24: never in Low Power Mode).
     pub fn pager_slot(&self, _live: &LiveAll) -> Option<u8> {
         self.pager_on().then_some(crate::aprs::APRS_SLOT)
