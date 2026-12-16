@@ -66,8 +66,13 @@ mod tests {
     fn writes_every_field_in_place() {
         let mut s = MaybeUninit::<Outer>::uninit();
         let p = s.as_mut_ptr();
-        unsafe { init_fields!(p, Outer { x: 5, inner => |q| inner_at(q), list => |q| super::fill(q, || Some(3)) }) };
+        unsafe {
+            init_fields!(p, Outer { x: 5, inner => |q| inner_at(q), list => |q| super::fill(q, || Some(3)) })
+        };
         let s = unsafe { s.assume_init() };
-        assert_eq!((s.x, s.inner.a, s.inner.b, s.list), (5, [7; 4], 9, [Some(3); 3]));
+        assert_eq!(
+            (s.x, s.inner.a, s.inner.b, s.list),
+            (5, [7; 4], 9, [Some(3); 3])
+        );
     }
 }

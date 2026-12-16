@@ -74,7 +74,12 @@ pub struct Win {
 
 impl Default for Win {
     fn default() -> Self {
-        Win { buf: [[0; Win::BYTES]; Win::SLOTS], base: [0; Win::SLOTS], n: [0; Win::SLOTS], rows: 0 }
+        Win {
+            buf: [[0; Win::BYTES]; Win::SLOTS],
+            base: [0; Win::SLOTS],
+            n: [0; Win::SLOTS],
+            rows: 0,
+        }
     }
 }
 
@@ -90,20 +95,36 @@ impl Win {
     /// the glyph's bytes (estimated from the average of its rows left) when the window doesn't hold the row; a row
     /// that runs to the window's end is read again from its start, [`Win::ROW_MAX`] at least. A failed read decodes as empty pixels.
     #[allow(clippy::too_many_arguments)]
-    pub fn decode(&mut self, f: &Font4, k: usize, g: &Glyph4, pos: &mut usize, (rows, left): (usize, usize), w: usize, out: &mut [u8], read: fn(u32, &mut [u8]) -> bool) {
-        let Some(sb) = f.spi else { return out[..w].fill(0) };
+    pub fn decode(
+        &mut self,
+        f: &Font4,
+        k: usize,
+        g: &Glyph4,
+        pos: &mut usize,
+        (rows, left): (usize, usize),
+        w: usize,
+        out: &mut [u8],
+        read: fn(u32, &mut [u8]) -> bool,
+    ) {
+        let Some(sb) = f.spi else {
+            return out[..w].fill(0);
+        };
         let k = k.min(Self::SLOTS - 1);
         let end = sb.at + sb.len;
         let at = sb.at + g.off as u32 + *pos as u32;
         // the glyph's bytes: to the next glyph's start (the glyphs are in order)
-        let i = (g as *const Glyph4 as usize).wrapping_sub(f.glyphs.as_ptr() as usize) / core::mem::size_of::<Glyph4>();
+        let i = (g as *const Glyph4 as usize).wrapping_sub(f.glyphs.as_ptr() as usize)
+            / core::mem::size_of::<Glyph4>();
         let next = f.glyphs.get(i + 1).map_or(sb.len, |n| n.off as u32);
         let glen = next.saturating_sub(g.off as u32);
         for again in [false, true] {
             let (base, n) = (self.base[k], self.n[k] as u32);
             if again || at < base || at >= base + n {
                 // the band's rows at the average of the glyph's rows left, and half a row's worth more
-                let want = if again { Self::ROW_MAX as u32 } else { 0 }.max((rows as u32 * glen.saturating_sub(*pos as u32)).div_ceil(left.max(1) as u32) + Self::ROW_MAX as u32 / 2);
+                let want = if again { Self::ROW_MAX as u32 } else { 0 }.max(
+                    (rows as u32 * glen.saturating_sub(*pos as u32)).div_ceil(left.max(1) as u32)
+                        + Self::ROW_MAX as u32 / 2,
+                );
                 let n = end.saturating_sub(at).min(want).min(Self::BYTES as u32) as usize;
                 let ok = read(at, &mut self.buf[k][..n]);
                 (self.base[k], self.n[k]) = (at, if ok { n as u8 } else { 0 });
@@ -146,7 +167,10 @@ impl<'a> MaskRows<'a> {
     pub fn next_row(&mut self, out: &mut [u8]) {
         let w = (self.m.w as usize).min(out.len());
         let bits = self.m.bits;
-        let nib = |k: usize| bits.get(k >> 1).map_or(0, |&b| if k & 1 == 0 { b >> 4 } else { b & 15 });
+        let nib = |k: usize| {
+            bits.get(k >> 1)
+                .map_or(0, |&b| if k & 1 == 0 { b >> 4 } else { b & 15 })
+        };
         if !self.m.rle {
             for (i, px) in out[..w].iter_mut().enumerate() {
                 *px = nib(self.pos + i);
@@ -161,7 +185,10 @@ impl<'a> MaskRows<'a> {
 /// One run-length encoded row (the format [`Mask4`] names) from `bits` at byte `pos` into out[..w], `pos` moved
 /// to the next row. Damaged data reads as empty pixels.
 pub fn rle_row(bits: &[u8], pos: &mut usize, w: usize, out: &mut [u8]) {
-    let nib = |k: usize| bits.get(k >> 1).map_or(0, |&b| if k & 1 == 0 { b >> 4 } else { b & 15 });
+    let nib = |k: usize| {
+        bits.get(k >> 1)
+            .map_or(0, |&b| if k & 1 == 0 { b >> 4 } else { b & 15 })
+    };
     let mut x = 0;
     while x < w {
         let Some(&t) = bits.get(*pos) else {
@@ -195,11 +222,23 @@ mod tests {
     /// character after a run (when not the next run's) none, and the runs' counts add up to the glyphs.
     #[test]
     fn code_runs_index_every_glyph() {
-        for f in [&UI_12, &UI_12B, &UI_14, &UI_15B, &NAME_22, &NAME_26, &DIG_17, &DIG_26, &DIG_28, &DIG_46, &WORD_40] {
+        for f in [
+            &UI_12, &UI_12B, &UI_14, &UI_15B, &NAME_22, &NAME_26, &DIG_17, &DIG_26, &DIG_28,
+            &DIG_46, &WORD_40,
+        ] {
             let mut i = 0;
-            let runs: std::vec::Vec<_> = f.codes.as_chunks::<2>().0.iter().map(|&[a, n]| (a as u32, n as u32)).collect();
+            let runs: std::vec::Vec<_> = f
+                .codes
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|&[a, n]| (a as u32, n as u32))
+                .collect();
             for (k, &(first, n)) in runs.iter().enumerate() {
-                assert!(n > 0 && runs.get(k + 1).is_none_or(|&(next, _)| next > first + n), "runs sorted, apart");
+                assert!(
+                    n > 0 && runs.get(k + 1).is_none_or(|&(next, _)| next > first + n),
+                    "runs sorted, apart"
+                );
                 for c in first..first + n {
                     assert_eq!(f.index(c), Some(i));
                     i += 1;
@@ -209,7 +248,16 @@ mod tests {
             assert_eq!(i, f.glyphs.len());
             assert_eq!(f.index(0x1F), None);
         }
-        assert_eq!((UI_12.index(' ' as u32), UI_12.index('~' as u32), UI_12.index('\u{2605}' as u32)), (Some(0), Some(94), Some(98)));
-        assert!(UI_15B.has('\u{b1}') && !UI_15B.has('\u{2605}') && DIG_46.has('-') && !DIG_46.has(','));
+        assert_eq!(
+            (
+                UI_12.index(' ' as u32),
+                UI_12.index('~' as u32),
+                UI_12.index('\u{2605}' as u32)
+            ),
+            (Some(0), Some(94), Some(98))
+        );
+        assert!(
+            UI_15B.has('\u{b1}') && !UI_15B.has('\u{2605}') && DIG_46.has('-') && !DIG_46.has(',')
+        );
     }
 }

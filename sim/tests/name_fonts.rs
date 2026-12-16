@@ -22,7 +22,10 @@ fn read(addr: u32, buf: &mut [u8]) -> bool {
     buf.fill(0xFF);
     for (at, f) in CHIP.lock().unwrap().iter() {
         for (i, b) in buf.iter_mut().enumerate() {
-            if let Some(&v) = (addr + i as u32).checked_sub(*at).and_then(|o| f.get(o as usize)) {
+            if let Some(&v) = (addr + i as u32)
+                .checked_sub(*at)
+                .and_then(|o| f.get(o as usize))
+            {
                 *b = v;
             }
         }
@@ -57,7 +60,8 @@ impl ferrite_ui::panel::Panel for Panel {
         self.0.push_buf(px);
     }
     fn text_hint(&mut self, _x0: i32, _y0: i32, _x1: i32, _y1: i32, _s: &[u8]) {
-        self.1.get_or_insert((READS.load(Relaxed), BYTES.load(Relaxed)));
+        self.1
+            .get_or_insert((READS.load(Relaxed), BYTES.load(Relaxed)));
     }
 }
 
@@ -107,19 +111,31 @@ fn name_fonts_from_their_part() {
         .iter()
         .map(|&c| {
             let i = NAME_26.index(c as u32).unwrap();
-            let end = NAME_26.glyphs.get(i + 1).map_or(NAME_26.bits.len(), |g| g.off as usize);
+            let end = NAME_26
+                .glyphs
+                .get(i + 1)
+                .map_or(NAME_26.bits.len(), |g| g.off as usize);
             end - NAME_26.glyphs[i].off as usize
         })
         .sum();
-    eprintln!("NAME_26 {:?}: {reads} reads, {bytes} bytes (glyphs {glyphs} bytes)", std::str::from_utf8(NAME).unwrap());
-    assert!(bytes as usize <= glyphs * 3 / 2, "{bytes} bytes read for {glyphs} of glyphs");
+    eprintln!(
+        "NAME_26 {:?}: {reads} reads, {bytes} bytes (glyphs {glyphs} bytes)",
+        std::str::from_utf8(NAME).unwrap()
+    );
+    assert!(
+        bytes as usize <= glyphs * 3 / 2,
+        "{bytes} bytes read for {glyphs} of glyphs"
+    );
     assert!(reads as usize <= NAME.len() * 5, "{reads} reads");
 
     // Without the part (an older .ffw, a failed write): UI_15B, not blank.
     chip(ferrite_core::BUILD, false);
     assert!(!part::ok(&part::NAMES));
     let (f26, f22) = (draw(&NAME_26), draw(&NAME_22));
-    assert!(same(&f26, &ui15) && same(&f22, &ui15), "UI_15B in their place");
+    assert!(
+        same(&f26, &ui15) && same(&f22, &ui15),
+        "UI_15B in their place"
+    );
     // Another build's part: the same.
     chip("zzzzzzz", true);
     assert!(!part::ok(&part::NAMES) && same(&draw(&NAME_26), &ui15));

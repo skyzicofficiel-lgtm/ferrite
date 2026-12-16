@@ -154,8 +154,17 @@ impl Battery {
             // the warning and the cut-off come at once, and go once the average has stayed above for RISE_MS (a
             // recovery after a load isn't a charge)
             let v = ((a + 8) >> 4) >> 4;
-            let level = if v < g.0[0] as u32 { 2 } else if v < g.0[1] as u32 { 1 } else { 0 };
-            if level >= self.level || settling || now.wrapping_sub(*self.clear_since.get_or_insert(now)) >= RISE_MS {
+            let level = if v < g.0[0] as u32 {
+                2
+            } else if v < g.0[1] as u32 {
+                1
+            } else {
+                0
+            };
+            if level >= self.level
+                || settling
+                || now.wrapping_sub(*self.clear_since.get_or_insert(now)) >= RISE_MS
+            {
                 self.level = level;
                 self.clear_since = None;
             }
@@ -166,12 +175,21 @@ impl Battery {
                 self.step = None;
             } else {
                 let a = a << 4;
-                self.slow = if a >= self.slow { self.slow + (a - self.slow) / SLOW_DIV } else { self.slow - (self.slow - a) / SLOW_DIV };
+                self.slow = if a >= self.slow {
+                    self.slow + (a - self.slow) / SLOW_DIV
+                } else {
+                    self.slow - (self.slow - a) / SLOW_DIV
+                };
                 self.walk(percent(g, ((self.slow + 128) >> 8) as u16), now);
             }
         }
         self.avg?;
-        Some(Shown { raw: ((self.slow + 128) >> 8) as u16, pct: self.pct, low: self.level > 0, cutoff: self.level > 1 })
+        Some(Shown {
+            raw: ((self.slow + 128) >> 8) as u16,
+            pct: self.pct,
+            low: self.level > 0,
+            cutoff: self.level > 1,
+        })
     }
 
     /// PWR-22.4: the shown percentage takes one point towards `target` (the slow average's) at a time, and only
@@ -191,7 +209,11 @@ impl Battery {
             self.step = None;
             return;
         }
-        let (wait, every) = if dir > 0 { (RISE_MS, RISE_STEP_MS) } else { (FALL_MS, FALL_STEP_MS) };
+        let (wait, every) = if dir > 0 {
+            (RISE_MS, RISE_STEP_MS)
+        } else {
+            (FALL_MS, FALL_STEP_MS)
+        };
         match self.step {
             Some((d, at)) if d == dir => {
                 if due(at, now) {
@@ -211,7 +233,10 @@ mod tests {
     /// cut-off whatever the percentage.
     #[test]
     fn colour_tiers() {
-        assert_eq!([100, 81, 80, 31, 30, 0].map(|p| tier(p, false)), [0, 0, 1, 1, 2, 2]);
+        assert_eq!(
+            [100, 81, 80, 31, 30, 0].map(|p| tier(p, false)),
+            [0, 0, 1, 1, 2, 2]
+        );
         assert_eq!(tier(90, true), 2);
     }
     use super::*;
@@ -319,11 +344,25 @@ mod tests {
                 let mut n = Noise(mv + square as u32);
                 for i in 0..3600 {
                     t += SAMPLE_MS;
-                    let d = if square { if i / 15 % 2 == 0 { 60 } else { -60 } } else { n.next() * 60 / 1000 };
-                    let p = b.update(&g, raw_mv((mv as i32 + d) as u32), t, false).unwrap().pct;
+                    let d = if square {
+                        if i / 15 % 2 == 0 {
+                            60
+                        } else {
+                            -60
+                        }
+                    } else {
+                        n.next() * 60 / 1000
+                    };
+                    let p = b
+                        .update(&g, raw_mv((mv as i32 + d) as u32), t, false)
+                        .unwrap()
+                        .pct;
                     (lo, hi) = (lo.min(p), hi.max(p));
                 }
-                assert!(hi - lo <= 2, "{mv} mV, square {square}: {lo}..{hi} from {p0}");
+                assert!(
+                    hi - lo <= 2,
+                    "{mv} mV, square {square}: {lo}..{hi} from {p0}"
+                );
             }
         }
     }
@@ -340,10 +379,21 @@ mod tests {
         while t - start < 3 * 3600 * 1000 {
             t += SAMPLE_MS;
             let mv = 8100 - (t - start) / (3 * 3600 * 1000 / 1600);
-            let s = b.update(&g, raw_mv((mv as i32 + n.next() * 40 / 1000) as u32), t, false).unwrap();
+            let s = b
+                .update(
+                    &g,
+                    raw_mv((mv as i32 + n.next() * 40 / 1000) as u32),
+                    t,
+                    false,
+                )
+                .unwrap();
             let want = percent(&g, raw_mv(mv));
             assert!(s.pct <= last, "rose at {mv} mV: {} > {last}", s.pct);
-            assert!(s.pct.abs_diff(want) <= 4, "{mv} mV: shows {}, the curve {want}", s.pct);
+            assert!(
+                s.pct.abs_diff(want) <= 4,
+                "{mv} mV: shows {}, the curve {want}",
+                s.pct
+            );
             last = s.pct;
         }
     }
@@ -357,7 +407,11 @@ mod tests {
         for i in 0..60 {
             t += SAMPLE_MS;
             let mv = if (1..=5).contains(&i) { 7200 } else { 7500 };
-            assert_eq!(b.update(&g, raw_mv(mv), t, false).unwrap().pct, p0, "at {i}");
+            assert_eq!(
+                b.update(&g, raw_mv(mv), t, false).unwrap().pct,
+                p0,
+                "at {i}"
+            );
         }
     }
 
@@ -379,11 +433,19 @@ mod tests {
             assert!(p >= last, "fell while charging");
             if p > last {
                 assert_eq!(p, last + 1, "one point at a time");
-                assert!(t - last_step >= RISE_STEP_MS || last == p0, "too fast at {} s", (t - start) / 1000);
+                assert!(
+                    t - last_step >= RISE_STEP_MS || last == p0,
+                    "too fast at {} s",
+                    (t - start) / 1000
+                );
                 last_step = t;
             }
             if t - start < 10 * 60 * 1000 {
-                assert!(p < p0 + 10, "not racing up: {p} after {} s", (t - start) / 1000);
+                assert!(
+                    p < p0 + 10,
+                    "not racing up: {p} after {} s",
+                    (t - start) / 1000
+                );
             }
             last = p;
         }
@@ -421,7 +483,11 @@ mod tests {
         assert_eq!(b.update(&g, raw_mv(6500), t, true).unwrap(), before);
         for _ in 0..4 {
             t += SAMPLE_MS;
-            assert_eq!(b.update(&g, raw_mv(6000), t, false).unwrap(), before, "held after the unkey ({t})");
+            assert_eq!(
+                b.update(&g, raw_mv(6000), t, false).unwrap(),
+                before,
+                "held after the unkey ({t})"
+            );
         }
         t += HOLD_MS;
         let cut = (g.0[0] as u32 * 16 * 482 / 160) - 100;
@@ -436,7 +502,11 @@ mod tests {
         let up = t;
         while t - up < RISE_MS {
             t += SAMPLE_MS;
-            assert!(b.update(&g, raw_mv(7700), t, false).unwrap().cutoff, "not cleared yet at {} s", (t - up) / 1000);
+            assert!(
+                b.update(&g, raw_mv(7700), t, false).unwrap().cutoff,
+                "not cleared yet at {} s",
+                (t - up) / 1000
+            );
         }
         t += SAMPLE_MS;
         let s = b.update(&g, raw_mv(7700), t, false).unwrap();
@@ -449,22 +519,37 @@ mod tests {
     fn power_up_settles_quickly() {
         let g = Gauge::defaults();
         let mut b = Battery::default();
-        assert_eq!(b.update(&g, 0, 0, false), None, "nothing before the first reading");
+        assert_eq!(
+            b.update(&g, 0, 0, false),
+            None,
+            "nothing before the first reading"
+        );
         let low = raw_mv(6900);
         let real = raw_mv(7700);
-        assert_eq!(b.update(&g, low, 0, false).unwrap().raw, low, "the sagging first reading shows");
+        assert_eq!(
+            b.update(&g, low, 0, false).unwrap().raw,
+            low,
+            "the sagging first reading shows"
+        );
         let mut t = 0;
         let mut shown = low;
         while t < 12_000 {
             t += 2000;
             shown = b.update(&g, real, t, false).unwrap().raw;
         }
-        assert!(shown > real - (real - low) / 10, "settled close to the real level within 12 s: {shown} of {real}");
+        assert!(
+            shown > real - (real - low) / 10,
+            "settled close to the real level within 12 s: {shown} of {real}"
+        );
         // after the window, a rise waits RISE_MS again
         t = SETTLE_MS + 4000;
         let before = b.update(&g, real, t, false).unwrap().pct;
         t += 2000;
-        assert_eq!(b.update(&g, raw_mv(8100), t, false).unwrap().pct, before, "no rise yet after the window");
+        assert_eq!(
+            b.update(&g, raw_mv(8100), t, false).unwrap().pct,
+            before,
+            "no rise yet after the window"
+        );
     }
 
     /// PWR-20: the warning below t1, the cut-off below t0, from the shown reading.

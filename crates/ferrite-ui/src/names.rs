@@ -66,7 +66,11 @@ mod tests {
                     rle_row(f.bits, &mut pos, g.w as usize, &mut row);
                     assert!(pos - p0 <= Win::ROW_MAX, "a row of {} bytes", pos - p0);
                 }
-                assert!(pos - g.off as usize <= crate::gfx::GLYPH_MAX, "a glyph of {} bytes", pos - g.off as usize);
+                assert!(
+                    pos - g.off as usize <= crate::gfx::GLYPH_MAX,
+                    "a glyph of {} bytes",
+                    pos - g.off as usize
+                );
             }
         }
         const { assert!(Win::ROW_MAX < Win::BYTES) };
@@ -76,7 +80,9 @@ mod tests {
     #[test]
     fn only_the_name_fonts() {
         use crate::assets::*;
-        for f in [&UI_12, &UI_12B, &UI_14, &UI_15B, &DIG_17, &DIG_26, &DIG_28, &DIG_46, &WORD_40] {
+        for f in [
+            &UI_12, &UI_12B, &UI_14, &UI_15B, &DIG_17, &DIG_26, &DIG_28, &DIG_46, &WORD_40,
+        ] {
             assert!(f.spi.is_none());
         }
         assert!(FONTS.iter().all(|f| f.spi.is_some()));

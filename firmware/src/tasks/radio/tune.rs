@@ -12,8 +12,14 @@ const BCAST_LDO_ON: bool = true;
 
 impl Radio {
     /// Chip `n`, every register write through its shadow (PWR-26.16).
-    pub(super) fn chip(&mut self, n: u8) -> Bk4829<super::shadow::Shadowed<'_, bk4829::wire::Chip<'_, Out, Io, BusyDelay, Out>>> {
-        Bk4829::new(super::shadow::Shadowed { bus: self.wire.chip(&mut self.cs[n as usize]), shadow: &mut self.shadow[n as usize] })
+    pub(super) fn chip(
+        &mut self,
+        n: u8,
+    ) -> Bk4829<super::shadow::Shadowed<'_, bk4829::wire::Chip<'_, Out, Io, BusyDelay, Out>>> {
+        Bk4829::new(super::shadow::Shadowed {
+            bus: self.wire.chip(&mut self.cs[n as usize]),
+            shadow: &mut self.shadow[n as usize],
+        })
     }
 
     pub(super) fn has(&self, n: u8) -> bool {
@@ -72,7 +78,9 @@ impl Radio {
             // WATCH-17.4: how long a retune to a frequency took, its settle wait included
             #[cfg(feature = "bench")]
             if want.is_some() {
-                self.turns.tune_took(crate::hal::time::cycles().wrapping_sub(c0) / crate::hal::clock::mhz());
+                self.turns.tune_took(
+                    crate::hal::time::cycles().wrapping_sub(c0) / crate::hal::clock::mhz(),
+                );
             }
         }
     }
@@ -93,7 +101,8 @@ impl Radio {
     pub(super) fn tune_start(&mut self, n: u8, want: Option<(u8, Freq10)>) -> Option<u32> {
         let asleep = self.maybe_awake & 1 << n == 0;
         // BCR-23.1: a chip kept receiving beside the broadcast stays so while the watch doesn't want it
-        let kept = self.rx_kept & 1 << n != 0 && self.rx_set[n as usize].is_some() && self.beside_bcast(n);
+        let kept =
+            self.rx_kept & 1 << n != 0 && self.rx_set[n as usize].is_some() && self.beside_bcast(n);
         if !self.has(n) || self.tuned[n as usize] == want && (want.is_some() || asleep || kept) {
             return None;
         }
@@ -143,7 +152,11 @@ impl Radio {
             self.data_rx[n as usize] = None; // APRS-55: likewise
             radio_chip::sleep_begin(&mut self.chip(n));
             // PWR-21.6: beside a broadcast the supplies stay on (no settle to wait: REG_37 isn't written).
-            if BCAST_LDO_ON && self.woke[n as usize].is_some() && self.si.mode().is_some() && self.hf.is_none() {
+            if BCAST_LDO_ON
+                && self.woke[n as usize].is_some()
+                && self.si.mode().is_some()
+                && self.hf.is_none()
+            {
                 self.ldo_kept |= 1 << n;
                 return Some(0);
             }
@@ -173,7 +186,11 @@ impl Radio {
     }
 
     pub(super) fn voice_rx_off(&self, s: u8) -> u16 {
-        if (s as usize) < SLOTS && !matches!(self.live.mode, ModeLive::Xb(_)) { self.rx_af_off } else { 0 }
+        if (s as usize) < SLOTS && !matches!(self.live.mode, ModeLive::Xb(_)) {
+            self.rx_af_off
+        } else {
+            0
+        }
     }
 
     /// [`Radio::tune_chip`] after the settle wait: REG_37's supplies off for a chip going to sleep; for one tuned,
@@ -190,14 +207,31 @@ impl Radio {
             s if s < SLOTS as u8 => self.slots[s as usize],
             SCOPE_SLOT => {
                 let m = self.scope.as_ref().map_or(0, |sc| sc.mode);
-                SlotRx { freq: f, am: m == 2, narrow: m == 1, ..SlotRx::DEFAULT }
+                SlotRx {
+                    freq: f,
+                    am: m == 2,
+                    narrow: m == 1,
+                    ..SlotRx::DEFAULT
+                }
             }
             // Satellite mode's downlink (SAT-8): wide FM, the default squelch.
-            sat::SAT_TUNED => SlotRx { freq: f, ..SlotRx::DEFAULT },
+            sat::SAT_TUNED => SlotRx {
+                freq: f,
+                ..SlotRx::DEFAULT
+            },
             // ACARS-11: narrow AM (ACARS's 25 kHz channels; the bench decoded through NAM).
-            acars::ACARS_TUNED => SlotRx { freq: f, am: true, narrow: true, ..SlotRx::DEFAULT },
+            acars::ACARS_TUNED => SlotRx {
+                freq: f,
+                am: true,
+                narrow: true,
+                ..SlotRx::DEFAULT
+            },
             // HF mode on chip 1 (18-64 MHz): AM is the mode's own (Param::Mode 2); FM otherwise.
-            _ => SlotRx { freq: f, am: self.hf.is_some_and(|h| h.mode == 2), ..SlotRx::DEFAULT },
+            _ => SlotRx {
+                freq: f,
+                am: self.hf.is_some_and(|h| h.mode == 2),
+                ..SlotRx::DEFAULT
+            },
         };
         // Stock's modes 6 and 7, the sub-tone detector, muted until the audio decision (`ferrite_radio::chip`).
         // CAL-12: the chip tunes the word with the factory crystal trim; everything else keeps `f`.
@@ -206,7 +240,15 @@ impl Radio {
         // SND-15: a slot's voice FM takes 0 8 8 8 and 0 8 8 9 (the chip keeps the high-pass in with a receive tone,
         // `radio_chip::rx_af`)
         let voice_off = self.voice_rx_off(s);
-        let setup = RxSetup { freq: self.sqcal.rx_word(f), narrow: slot.narrow, am: slot.am, rx_tone: slot.rx_tone, rx_tail: slot.rx_tail, data, voice_off };
+        let setup = RxSetup {
+            freq: self.sqcal.rx_word(f),
+            narrow: slot.narrow,
+            am: slot.am,
+            rx_tone: slot.rx_tone,
+            rx_tail: slot.rx_tail,
+            data,
+            voice_off,
+        };
         // SQL-1: stock's thresholds for this frequency and the slot's level (stock writes them at each receive
         // setup); only when they differ from what the chip has; before receive on (SQL-18.9).
         let regs = self.sqcal.regs(f, slot.sq);
@@ -215,7 +257,11 @@ impl Radio {
         // SQL-18.10 (decision 494): a chip still receiving keeps receive on when only the frequency moved, or when its
         // audio is open (no REG_30 = 0: the AF DAC's click in the shared amplifier); else the full order
         let light = self.light[n as usize].take();
-        let open = radio_chip::audio_open(self.shadow[n as usize].route_open(), SPEAKER_ON.load(core::sync::atomic::Ordering::Relaxed), self.beside_bcast(n));
+        let open = radio_chip::audio_open(
+            self.shadow[n as usize].route_open(),
+            SPEAKER_ON.load(core::sync::atomic::Ordering::Relaxed),
+            self.beside_bcast(n),
+        );
         let was = self.rx_set[n as usize];
         let receiving = self.receiving & 1 << n != 0;
         let order = radio_chip::rx_order(light, receiving, was.as_ref(), &setup, open);
@@ -257,7 +303,9 @@ impl Radio {
     /// SCAN-21 (decision 189): the slots running a range scan's fast pass (not a channel scan): the watch keeps
     /// their chip on them and the receive path with them but for the other chip's short turns.
     pub(super) fn range_scans(&self) -> u8 {
-        (0..SLOTS).filter(|&i| self.scans[i].running() && self.scans[i].fast && !self.chans.is_on(i)).fold(0u8, |m, i| m | 1 << i)
+        (0..SLOTS)
+            .filter(|&i| self.scans[i].running() && self.scans[i].fast && !self.chans.is_on(i))
+            .fold(0u8, |m, i| m | 1 << i)
     }
 
     /// PWR-21.6: the broadcast has stopped, so the chips asleep with their supplies kept on get PWR-5's full sleep
@@ -281,7 +329,10 @@ impl Radio {
 
     /// BCR-23.1: the broadcast plays beside chip `n` (the SI4732 on, not HF mode) and the chip has been awake.
     pub(super) fn beside_bcast(&self, n: u8) -> bool {
-        BCAST_LDO_ON && self.woke[n as usize].is_some() && self.si.mode().is_some() && self.hf.is_none()
+        BCAST_LDO_ON
+            && self.woke[n as usize].is_some()
+            && self.si.mode().is_some()
+            && self.hf.is_none()
     }
 
     /// Battery Save's phase change: both chips sleep together (WATCH-8), but for one a kept slot has (APRS mode's
@@ -296,7 +347,9 @@ impl Radio {
                 speaker(self.si_heard && !self.muted);
                 let kept = self.kept();
                 for n in 0..2u8 {
-                    if !self.tuned[n as usize].is_some_and(|(s, _)| (s as usize) < SLOTS && kept & 1 << s != 0) {
+                    if !self.tuned[n as usize]
+                        .is_some_and(|(s, _)| (s as usize) < SLOTS && kept & 1 << s != 0)
+                    {
                         self.tune_chip(n, None).await;
                     }
                 }
@@ -321,7 +374,11 @@ impl Radio {
 
     /// SQL-12.4: the slots whose level is read: the active one, the watched ones, and any a chip is tuned to now.
     pub(super) fn listened_slots(&self) -> u8 {
-        ferrite_core::watch::listened(self.watch_set, self.active, &self.tuned.map(|t| t.map(|(s, _)| s)))
+        ferrite_core::watch::listened(
+            self.watch_set,
+            self.active,
+            &self.tuned.map(|t| t.map(|(s, _)| s)),
+        )
     }
 
     /// The kept slots that are listened to (decision 111): their chip stays awake beside the hop's, and through
@@ -354,7 +411,11 @@ impl Radio {
         if self.scope.is_some() || self.counter.is_some() || self.path.keyed().is_some() {
             return None;
         }
-        let tuned = |i: usize| self.tuned.iter().any(|t| t.is_some_and(|(s, _)| s as usize == i));
+        let tuned = |i: usize| {
+            self.tuned
+                .iter()
+                .any(|t| t.is_some_and(|(s, _)| s as usize == i))
+        };
         (0..SLOTS)
             .filter(|&i| tuned(i))
             .filter_map(|i| self.scans[i].due())
@@ -383,7 +444,14 @@ impl Radio {
         let xb = xb || self.fsk.is_some();
         // APRS-56.5: the APRS slot's squelch read every tick (10 ms), not every poll (50 ms): a packet's flags may last
         // only 100 ms
-        set.count_ones() > 1 || self.aprs_slots != 0 || self.scans.iter().any(|s| s.running()) || self.path.keyed().is_some() || self.counter.is_some() || self.scope.is_some() || self.seek.is_some() || xb
+        set.count_ones() > 1
+            || self.aprs_slots != 0
+            || self.scans.iter().any(|s| s.running())
+            || self.path.keyed().is_some()
+            || self.counter.is_some()
+            || self.scope.is_some()
+            || self.seek.is_some()
+            || xb
     }
 
     /// A slot's setting from the UI; the chip it is on retunes on the next tick.
@@ -393,7 +461,9 @@ impl Radio {
         if (slot as usize) < SLOTS && self.scan_own.param(slot as usize, param, value) {
             return self.scan_look(slot as usize);
         }
-        let Some(s) = self.slots.get_mut(slot as usize) else { return };
+        let Some(s) = self.slots.get_mut(slot as usize) else {
+            return;
+        };
         match param {
             // NFM and NAM narrow, AM and NAM AM (VFO-4.2: NAM is AM through the narrow filter)
             Param::Mode => (s.narrow, s.am) = (value == 1 || value == 7, value == 2 || value == 7),
@@ -425,7 +495,10 @@ impl Radio {
             #[cfg(feature = "tx")]
             Param::Power => return self.tx.power[slot as usize % 4] = value.clamp(0, 2) as u8,
             #[cfg(feature = "tx")]
-            Param::EndTone => return self.tx.end[slot as usize % 4] = (value as u8).min(tonegen::END_TONES.len() as u8 - 1),
+            Param::EndTone => {
+                return self.tx.end[slot as usize % 4] =
+                    (value as u8).min(tonegen::END_TONES.len() as u8 - 1)
+            }
             Param::Tail => {
                 s.rx_tail = value & 1 != 0;
                 #[cfg(feature = "tx")]
@@ -459,13 +532,20 @@ impl Radio {
         let i = slot as usize % SLOTS;
         match what {
             RANGE_LO => {
-                self.ranges[i] = Range { lo: f, hi: f, step: 1, skipped: &[] };
+                self.ranges[i] = Range {
+                    lo: f,
+                    hi: f,
+                    step: 1,
+                    skipped: &[],
+                };
                 self.preset_arm |= 1 << i;
                 (self.preset_slot, self.preset_n) = (i as u8, 0);
             }
             RANGE_HI => self.ranges[i].hi = f.max(self.ranges[i].lo),
             RANGE_STEP => self.ranges[i].step = f.max(1),
-            RANGE_SKIP if self.preset_slot as usize == i && (self.preset_n as usize) < RANGE_SKIPS => {
+            RANGE_SKIP
+                if self.preset_slot as usize == i && (self.preset_n as usize) < RANGE_SKIPS =>
+            {
                 self.preset_skips[self.preset_n as usize] = f;
                 self.preset_n += 1;
             }

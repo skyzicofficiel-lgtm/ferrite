@@ -132,8 +132,17 @@ pub fn names(marks: u32) -> [&'static str; 4] {
         task::NONE => "-\0",
         _ => WORK_STEPS,
     };
-    let step = if b[THREAD] == task::NONE { "-" } else { name(steps, b[STEP]) };
-    [name(TASKS, b[THREAD]), step, name(IRQS, b[IRQ]), name(RADIO_STEPS, b[RADIO])]
+    let step = if b[THREAD] == task::NONE {
+        "-"
+    } else {
+        name(steps, b[STEP])
+    };
+    [
+        name(TASKS, b[THREAD]),
+        step,
+        name(IRQS, b[IRQ]),
+        name(RADIO_STEPS, b[RADIO]),
+    ]
 }
 
 #[cfg(test)]
@@ -147,15 +156,36 @@ mod tests {
     /// SAFE-8.4: each byte names its part; unknown values read "?".
     #[test]
     fn hang_marks_name_where_it_was() {
-        assert_eq!(names(marks(task::UI, ui::DRAW, irq::RADIO, radio::DECODERS)), ["ui", "draw", "radio", "decoders"]);
-        assert_eq!(names(marks(task::STORAGE, WORK, irq::NONE, radio::WAIT)), ["storage", "work", "-", "wait"]);
-        assert_eq!(names(marks(task::NONE, 3, irq::DSP, radio::SLEEP)), ["-", "-", "dsp", "sleep"]);
+        assert_eq!(
+            names(marks(task::UI, ui::DRAW, irq::RADIO, radio::DECODERS)),
+            ["ui", "draw", "radio", "decoders"]
+        );
+        assert_eq!(
+            names(marks(task::STORAGE, WORK, irq::NONE, radio::WAIT)),
+            ["storage", "work", "-", "wait"]
+        );
+        assert_eq!(
+            names(marks(task::NONE, 3, irq::DSP, radio::SLEEP)),
+            ["-", "-", "dsp", "sleep"]
+        );
         assert_eq!(names(marks(9, 9, 9, 99)), ["?", "?", "?", "?"]);
         assert_eq!(names(0), ["-", "-", "-", "wait"]);
-        assert_eq!(crate::strtab::items(RADIO_STEPS).count(), radio::SLEEP as usize + 1);
-        assert_eq!(crate::strtab::items(UI_STEPS).count(), ui::DRAW_RENDER as usize + 1);
-        assert_eq!(names(marks(task::UI, ui::CLOCK_STEP + 1, 0, 0))[1], "clock.crystal");
-        assert_eq!(names(marks(task::UI, ui::CLOCK_STEP + 8, 0, 0))[1], "clock.autostepoff");
+        assert_eq!(
+            crate::strtab::items(RADIO_STEPS).count(),
+            radio::SLEEP as usize + 1
+        );
+        assert_eq!(
+            crate::strtab::items(UI_STEPS).count(),
+            ui::DRAW_RENDER as usize + 1
+        );
+        assert_eq!(
+            names(marks(task::UI, ui::CLOCK_STEP + 1, 0, 0))[1],
+            "clock.crystal"
+        );
+        assert_eq!(
+            names(marks(task::UI, ui::CLOCK_STEP + 8, 0, 0))[1],
+            "clock.autostepoff"
+        );
     }
 
     /// SAFE-8.4, SAFE-8.5 (#559): the flush before a clock switch and the draw section's parts have names of their
@@ -170,8 +200,14 @@ mod tests {
         assert_eq!(at(ui::DRAW)[1], "draw");
         assert_eq!(at(ui::CLOCK)[1], "clock.tick");
         assert_eq!(at(ui::DRAW_RENDER + 1)[1], "?");
-        assert_eq!((ui::CLOCK_FLUSH, ui::DRAW_RENDER), (21, 24), "the record's values: never renumbered");
+        assert_eq!(
+            (ui::CLOCK_FLUSH, ui::DRAW_RENDER),
+            (21, 24),
+            "the record's values: never renumbered"
+        );
         // the restart record's place, as the readback writes it
-        assert!(["clock.flush", "draw.panel", "draw.clock", "draw.render"].iter().all(|n| n.bytes().all(|c| c.is_ascii_lowercase() || c == b'.')));
+        assert!(["clock.flush", "draw.panel", "draw.clock", "draw.render"]
+            .iter()
+            .all(|n| n.bytes().all(|c| c.is_ascii_lowercase() || c == b'.')));
     }
 }

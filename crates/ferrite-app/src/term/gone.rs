@@ -38,11 +38,27 @@ impl Term {
     pub fn set_pin_needed(&mut self, _need: bool) {}
 
     /// One byte for the terminal: an Enter asks for the line.
-    pub fn feed<S: ChannelStore>(&mut self, _app: &mut App, b: u8, _now: u32, _store: &S, _dev: &Device, _live: &LiveAll) {
+    pub fn feed<S: ChannelStore>(
+        &mut self,
+        _app: &mut App,
+        b: u8,
+        _now: u32,
+        _store: &S,
+        _dev: &Device,
+        _live: &LiveAll,
+    ) {
         self.say |= b == b'\r' || b == b'\n';
     }
 
-    pub fn poll<S: ChannelStore>(&mut self, _app: &mut App, _store: &S, _dev: &Device, _live: &LiveAll, _now: u32, out: &mut impl Sink) {
+    pub fn poll<S: ChannelStore>(
+        &mut self,
+        _app: &mut App,
+        _store: &S,
+        _dev: &Device,
+        _live: &LiveAll,
+        _now: u32,
+        out: &mut impl Sink,
+    ) {
         if self.say && out.room() >= GONE.len() {
             out.put(GONE);
             self.say = false;

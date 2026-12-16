@@ -2,11 +2,18 @@
 //! CTCSS or DCS tone squelch keeps the audio shut, so the Radio task measures the tone on air and the card says
 //! what it heard. This is the decision, per slot: when to switch the chip's sub-tone detectors to scan, when to put
 //! the slot's own detector back, and what to show. The registers are `ferrite_radio::chip`'s.
+//!
+//! TONE-ID (local build, Nov 23, 2026): on a slot with no receive tone (open: heard whatever the tone), with the
+//! identification on ([`Hint::set_ident`], 0 4 6), each carrier is measured the same way once it has held
+//! [`OPEN_MS`], and the card shows the CTCSS or DCS it carries. The audio stays open meanwhile: an open slot's
+//! audio never depends on the tone detectors.
 
 use crate::freq::Freq10;
 
 /// The carrier must hold this long with the tone squelch shut before the probe (TSRCH-12).
 pub const CLOSED_MS: u32 = 500;
+/// TONE-ID: an open slot's carrier must hold this long before it is measured (past the squelch's settling).
+pub const OPEN_MS: u32 = 300;
 /// The longest the detectors stay in scan (TSRCH-12; bench-confirm the settle time).
 pub const PROBE_MS: u32 = 1200;
 /// The hint stays this long after the carrier was last heard (TSRCH-14).
@@ -49,16 +56,30 @@ pub struct Hint {
     /// The frequency and receive tone the hint is for: a change clears it (TSRCH-14).
     freq: Freq10,
     tone: u16,
+    /// TONE-ID: an open slot's carriers measured too.
+    ident: bool,
 }
 
 impl Hint {
     pub const fn new() -> Self {
-        Hint { phase: Phase::Idle, heard: 0, seen: 0, freq: 0, tone: 0 }
+        Hint {
+            phase: Phase::Idle,
+            heard: 0,
+            seen: 0,
+            freq: 0,
+            tone: 0,
+            ident: false,
+        }
     }
 
     /// Whether the detectors are scanning now: the tone squelch's status bits mean nothing meanwhile.
     pub fn probing(&self) -> bool {
         matches!(self.phase, Phase::Probing(_))
+    }
+
+    /// TONE-ID: measure an open slot's carriers (the setting on, and the slot in FM).
+    pub fn set_ident(&mut self, on: bool) {
+        self.ident = on;
     }
 
     /// The slot's chip was tuned again: its own detector is set up afresh, so a probe just ends.
@@ -72,7 +93,15 @@ impl Hint {
     /// open, `eligible` whether it may be probed (TSRCH-15: held on a signal, a receive tone set, not transmitting,
     /// scanning or monitored). `freq` and `rx_tone` are the slot's now.
     #[inline(never)] // in .slow_text (memory.x): runs once a tick at most, off any interrupt path
-    pub fn tick(&mut self, now: u32, freq: Freq10, rx_tone: u16, carrier: bool, toned: bool, eligible: bool) -> Act {
+    pub fn tick(
+        &mut self,
+        now: u32,
+        freq: Freq10,
+        rx_tone: u16,
+        carrier: bool,
+        toned: bool,
+        eligible: bool,
+    ) -> Act {
         let mut act = Act::None;
         if (freq, rx_tone) != (self.freq, self.tone) {
             let retuned = freq != self.freq;
@@ -83,7 +112,11 @@ impl Hint {
             }
             // TSRCH-15: a new receive tone clears the hint (TSRCH-14) but the carrier was measured already: no second
             // measurement until it drops. A new frequency is another carrier.
-            self.phase = if measured && !retuned { Phase::Done(None) } else { Phase::Idle };
+            self.phase = if measured && !retuned {
+                Phase::Done(None)
+            } else {
+                Phase::Idle
+            };
         }
         if self.heard != 0 {
             if carrier {
@@ -92,10 +125,13 @@ impl Hint {
                 self.heard = 0;
             }
         }
-        let shut = carrier && !toned && eligible && rx_tone != 0;
+        // TONE-ID: an open slot with the identification on is measured on any carrier
+        let open_id = rx_tone == 0 && self.ident;
+        let shut = carrier && eligible && (rx_tone != 0 && !toned || open_id);
+        let wait = if open_id { OPEN_MS } else { CLOSED_MS };
         match self.phase {
             Phase::Probing(t) => {
-                if !carrier || !eligible {
+                if !carrier || !eligible || rx_tone == 0 && !self.ident {
                     self.phase = Phase::Idle;
                     act = Act::Restore;
                 } else if now.wrapping_sub(t) >= PROBE_MS {
@@ -104,7 +140,7 @@ impl Hint {
                 }
                 return act;
             }
-            _ if toned && carrier => {
+            _ if toned && carrier && !open_id => {
                 self.heard = 0; // the tones match now
                 if let Phase::Done(gone) = &mut self.phase {
                     *gone = None;
@@ -114,7 +150,7 @@ impl Hint {
             }
             Phase::Idle if shut => self.phase = Phase::Closed(now),
             Phase::Closed(_) if !shut => self.phase = Phase::Idle,
-            Phase::Closed(t) if now.wrapping_sub(t) >= CLOSED_MS => {
+            Phase::Closed(t) if now.wrapping_sub(t) >= wait => {
                 self.phase = Phase::Probing(now);
                 act = Act::Start;
             }
@@ -227,12 +263,20 @@ mod tests {
         h.tick(500, F, T100, true, false, true);
         h.found(800, 885);
         for t in (900..5000).step_by(100) {
-            assert_eq!(h.tick(t, F, T100, true, false, true), Act::None, "same carrier at {t}");
+            assert_eq!(
+                h.tick(t, F, T100, true, false, true),
+                Act::None,
+                "same carrier at {t}"
+            );
         }
         h.tick(5100, F, T100, false, false, true);
         h.tick(6100, F, T100, false, false, true);
         h.tick(6200, F, T100, true, false, true);
-        assert_eq!(h.tick(6700, F, T100, true, false, true), Act::Start, "a new carrier");
+        assert_eq!(
+            h.tick(6700, F, T100, true, false, true),
+            Act::Start,
+            "a new carrier"
+        );
         for (tone, ok) in [(0, true), (T100, false)] {
             let mut h = Hint::new();
             for t in (0..3000).step_by(100) {
@@ -255,17 +299,29 @@ mod tests {
         h.tick(910, F, T107, false, false, true); // the chip tuned again: the squelch shut
         h.tick(1200, F, T107, false, false, true);
         for t in (1300..5000).step_by(10) {
-            assert_eq!(h.tick(t, F, T107, true, false, true), Act::None, "same carrier at {t}");
+            assert_eq!(
+                h.tick(t, F, T107, true, false, true),
+                Act::None,
+                "same carrier at {t}"
+            );
         }
         assert_eq!(h.heard, 0);
         h.tick(5000, F, T107, false, false, true);
         h.tick(5000 + DROP_MS - 10, F, T107, false, false, true);
         h.tick(5000 + DROP_MS - 5, F, T107, true, false, true);
-        assert_eq!(h.tick(6600, F, T107, true, false, true), Act::None, "a gap under DROP_MS: same carrier");
+        assert_eq!(
+            h.tick(6600, F, T107, true, false, true),
+            Act::None,
+            "a gap under DROP_MS: same carrier"
+        );
         h.tick(7000, F, T107, false, false, true);
         h.tick(7000 + DROP_MS, F, T107, false, false, true);
         h.tick(8100, F, T107, true, false, true);
-        assert_eq!(h.tick(8600, F, T107, true, false, true), Act::Start, "dropped: the next carrier");
+        assert_eq!(
+            h.tick(8600, F, T107, true, false, true),
+            Act::Start,
+            "dropped: the next carrier"
+        );
     }
 
     /// TSRCH-14: the hint lasts 30 s after the carrier was last heard, and goes at once on a retune, a new
@@ -315,12 +371,20 @@ mod tests {
         h.tick(900, F, T107, true, false, true);
         assert_eq!(h.heard, 0, "cleared");
         for t in (1000..5000).step_by(100) {
-            assert_eq!(h.tick(t, F, T107, true, false, true), Act::None, "same carrier at {t}");
+            assert_eq!(
+                h.tick(t, F, T107, true, false, true),
+                Act::None,
+                "same carrier at {t}"
+            );
         }
         h.tick(5100, F, T107, false, false, true);
         h.tick(6100, F, T107, false, false, true);
         h.tick(6200, F, T107, true, false, true);
-        assert_eq!(h.tick(6700, F, T107, true, false, true), Act::Start, "the next carrier");
+        assert_eq!(
+            h.tick(6700, F, T107, true, false, true),
+            Act::Start,
+            "the next carrier"
+        );
         // a tone change mid-probe ends it, and the carrier isn't probed again
         let mut h = Hint::new();
         h.tick(0, F, T100, true, false, true);
@@ -362,5 +426,48 @@ mod tests {
         assert!(h.probing());
         h.retuned();
         assert!(!h.probing());
+    }
+
+    /// TONE-ID: an open slot with the identification on: each carrier measured after 0.3 s, the tone shown (the
+    /// audio never depended on it); once per carrier; off, never; turned off while probing, the detector back.
+    #[test]
+    fn open_slot_identified() {
+        let mut h = Hint::new();
+        h.set_ident(true);
+        assert_eq!(h.tick(0, F, 0, true, true, true), Act::None);
+        assert_eq!(h.tick(300, F, 0, true, true, true), Act::Start);
+        assert_eq!(h.found(500, 885), Act::Restore);
+        assert_eq!(h.heard, 885);
+        for t in (600..3000).step_by(100) {
+            assert_eq!(
+                h.tick(t, F, 0, true, true, true),
+                Act::None,
+                "the same carrier at {t}"
+            );
+        }
+        assert_eq!(h.heard, 885, "kept while it lasts");
+        for t in (3000..4200).step_by(100) {
+            h.tick(t, F, 0, false, false, true);
+        }
+        assert_eq!(h.tick(4200, F, 0, true, true, true), Act::None);
+        assert_eq!(
+            h.tick(4500, F, 0, true, true, true),
+            Act::Start,
+            "the next carrier"
+        );
+        assert_eq!(h.found(4600, 0x8000 | 0o023), Act::Restore);
+        assert_eq!(h.heard, 0x8000 | 0o023);
+        // off: an open slot is never probed
+        let mut h = Hint::new();
+        for t in (0..3000).step_by(100) {
+            assert_eq!(h.tick(t, F, 0, true, true, true), Act::None);
+        }
+        // turned off while probing
+        let mut h = Hint::new();
+        h.set_ident(true);
+        h.tick(0, F, 0, true, true, true);
+        h.tick(300, F, 0, true, true, true);
+        h.set_ident(false);
+        assert_eq!(h.tick(400, F, 0, true, true, true), Act::Restore);
     }
 }

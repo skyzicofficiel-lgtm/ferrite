@@ -43,30 +43,88 @@ use ferrite_ui::widgets as w;
 use ufmt::uwrite;
 
 /// Line `i` of the description into `out`; false past the last.
-pub fn line<S: ChannelStore>(app: &App, st: &S, dev: &Device, live: &LiveAll, i: u16, out: &mut Line) -> bool {
+pub fn line<S: ChannelStore>(
+    app: &App,
+    st: &S,
+    dev: &Device,
+    live: &LiveAll,
+    i: u16,
+    out: &mut Line,
+) -> bool {
     out.clear();
-    let mut d = Desc { want: i, n: 0, out, got: false, bare: false };
-    describe(app, &Cx { live, dev, store: st }, &mut d);
+    let mut d = Desc {
+        want: i,
+        n: 0,
+        out,
+        got: false,
+        bare: false,
+    };
+    describe(
+        app,
+        &Cx {
+            live,
+            dev,
+            store: st,
+        },
+        &mut d,
+    );
     d.got
 }
 
 /// LINK-19.5: line `i` of the readback with the screen as drawn when `texts`: the description without the screen's
 /// own lines (its rows, values, help: the drawing says them), then `t` lines (see [`Listener`]); as [`line`] without
 /// `texts`, and for home's default layout, which keeps its structured cards (its meters and card shapes aren't text).
-pub fn line_all<S: ChannelStore>(app: &mut App, st: &S, dev: &Device, live: &LiveAll, texts: bool, i: u16, out: &mut Line) -> bool {
+pub fn line_all<S: ChannelStore>(
+    app: &mut App,
+    st: &S,
+    dev: &Device,
+    live: &LiveAll,
+    texts: bool,
+    i: u16,
+    out: &mut Line,
+) -> bool {
     // Home's default layout keeps its structured cards; its other two (HOME-3) and Low Power Mode's are sent as drawn
     if !texts || matches!(app.screen, Screen::Home) && app.home_layout() == 0 && !app.lpm_home() {
         return line(app, st, dev, live, i, out);
     }
     out.clear();
-    let mut d = Desc { want: i, n: 0, out, got: false, bare: true };
-    describe(app, &Cx { live, dev, store: st }, &mut d);
+    let mut d = Desc {
+        want: i,
+        n: 0,
+        out,
+        got: false,
+        bare: true,
+    };
+    describe(
+        app,
+        &Cx {
+            live,
+            dev,
+            store: st,
+        },
+        &mut d,
+    );
     if d.got {
         return true;
     }
     let base = d.n;
-    let mut d = Desc { want: i.wrapping_sub(base), n: 0, out: d.out, got: false, bare: true };
-    let mut l = Listener { d: &mut d, k: 0, row: None, open: false, on: false, style: (0, 0, 0), win: (0, 0, 0, 0), bg: ferrite_ui::theme::map_bg(ferrite_ui::gfx::BG) };
+    let mut d = Desc {
+        want: i.wrapping_sub(base),
+        n: 0,
+        out: d.out,
+        got: false,
+        bare: true,
+    };
+    let mut l = Listener {
+        d: &mut d,
+        k: 0,
+        row: None,
+        open: false,
+        on: false,
+        style: (0, 0, 0),
+        win: (0, 0, 0, 0),
+        bg: ferrite_ui::theme::map_bg(ferrite_ui::gfx::BG),
+    };
     app.render_texts(&mut l, live, dev, st);
     d.got
 }
@@ -168,7 +226,18 @@ impl Listener<'_, '_> {
         let (f, fg, bg) = self.style;
         let own = bg == self.bg;
         // ` x,y,w,h,f,ffff,bbbb,"text"` (the text as `q` writes it, escapes and all)
-        let n = 1 + digits(x0) + digits(y0) + digits(x1 - x0 + 1) + digits(y1 - y0 + 1) + digits(f as i32) + 5 + 4 + 1 + if own { 1 } else { 4 } + 1 + quoted_len(s);
+        let n = 1
+            + digits(x0)
+            + digits(y0)
+            + digits(x1 - x0 + 1)
+            + digits(y1 - y0 + 1)
+            + digits(f as i32)
+            + 5
+            + 4
+            + 1
+            + if own { 1 } else { 4 }
+            + 1
+            + quoted_len(s);
         if let Some(l) = self.item(y0, y1 - y0 + 1, n) {
             let _ = uwrite!(l, "{},{},{},{},{},", x0, y0, x1 - x0 + 1, y1 - y0 + 1, f);
             hex4(l, fg);
@@ -227,13 +296,21 @@ fn digits(n: i32) -> u32 {
 
 /// The bytes [`q`] writes for `s`, quotes included.
 fn quoted_len(s: &[u8]) -> u32 {
-    2 + s.iter().map(|&c| if c == b'"' || c == b'\\' { 2 } else { 1 }).sum::<u32>()
+    2 + s
+        .iter()
+        .map(|&c| if c == b'"' || c == b'\\' { 2 } else { 1 })
+        .sum::<u32>()
 }
 
 /// RGB565 as four hex digits.
 fn hex4(l: &mut Line, c: u16) {
     const H: &[u8; 16] = b"0123456789abcdef";
-    l.push(&[H[(c >> 12) as usize], H[(c >> 8 & 15) as usize], H[(c >> 4 & 15) as usize], H[(c & 15) as usize]]);
+    l.push(&[
+        H[(c >> 12) as usize],
+        H[(c >> 8 & 15) as usize],
+        H[(c >> 4 & 15) as usize],
+        H[(c & 15) as usize],
+    ]);
 }
 
 /// LINK-19.5: a font as the readback names it: 0 UI 12, 1 UI 12 bold, 2 UI 15 bold, 3 name 22, 4 name 26,
@@ -241,8 +318,12 @@ fn hex4(l: &mut Line, c: u16) {
 #[inline(never)]
 fn font_id(f: &'static ferrite_ui::font4::Font4) -> u8 {
     use ferrite_ui::assets::*;
-    let all: [&ferrite_ui::font4::Font4; 10] = [&UI_12, &UI_12B, &UI_15B, &NAME_22, &NAME_26, &DIG_17, &DIG_26, &DIG_28, &DIG_46, &WORD_40];
-    all.iter().position(|a| core::ptr::eq(*a, f)).map_or(15, |i| i as u8)
+    let all: [&ferrite_ui::font4::Font4; 10] = [
+        &UI_12, &UI_12B, &UI_15B, &NAME_22, &NAME_26, &DIG_17, &DIG_26, &DIG_28, &DIG_46, &WORD_40,
+    ];
+    all.iter()
+        .position(|a| core::ptr::eq(*a, f))
+        .map_or(15, |i| i as u8)
 }
 
 /// One line of the description is wanted: the others are counted, not written.
@@ -308,7 +389,9 @@ fn hang_place(l: &mut Line, at: Option<u32>, band: u32) {
         let _ = uwrite!(l, " at={}.{} irq={} radio={}", t, s, i, r);
         // #559: how far a redraw got (after the fields Console reads)
         let b = m.to_le_bytes();
-        if b[ferrite_core::hangmark::THREAD] == ferrite_core::hangmark::task::UI && b[ferrite_core::hangmark::STEP] == ferrite_core::hangmark::ui::DRAW_RENDER {
+        if b[ferrite_core::hangmark::THREAD] == ferrite_core::hangmark::task::UI
+            && b[ferrite_core::hangmark::STEP] == ferrite_core::hangmark::ui::DRAW_RENDER
+        {
             kn(l, "band", band);
         }
     }
@@ -373,7 +456,12 @@ fn keyed_remote_mode(app: &App, live: &LiveAll, l: &mut Line) {
     kn(l, "remote", app.remote_keyed() as u32);
     use screens::activity::Mode;
     const _: () = assert!(Mode::Acars as usize == 9);
-    kw(l, " mode=", "off scope strip tone counter fm hf xb sat acars", app.radio.mode as usize);
+    kw(
+        l,
+        " mode=",
+        "off scope strip tone counter fm hf xb sat acars",
+        app.radio.mode as usize,
+    );
 }
 
 /// The compact status (LINK-19, `UI` what=2; the terminal's `ui status`): one short line for a slow link
@@ -412,7 +500,11 @@ fn describe<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
     let sc = app.screen;
     if let Some(l) = d.ln() {
         l.push(b"screen ");
-        l.push(if app.lpm_home() { b"LowPower".as_slice() } else { id(sc).as_bytes() }); // PWR-24.7
+        l.push(if app.lpm_home() {
+            b"LowPower".as_slice()
+        } else {
+            id(sc).as_bytes()
+        }); // PWR-24.7
         sq(l, sc.name().as_bytes());
         let mut t = Buf::<10>::new();
         sc.title(app, &mut t);
@@ -420,13 +512,30 @@ fn describe<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
     }
     if let Some(l) = d.ln() {
         l.push(b"state");
-        kns(l, "frame ago dark locked", &[app.frames, app.now.wrapping_sub(app.drawn_at), app.dark() as u32, app.locked() as u32]);
+        kns(
+            l,
+            "frame ago dark locked",
+            &[
+                app.frames,
+                app.now.wrapping_sub(app.drawn_at),
+                app.dark() as u32,
+                app.locked() as u32,
+            ],
+        );
         let _ = uwrite!(l, " active={}", letter(app.active) as char);
         keyed_remote_mode(app, cx.live, l);
         // PWR-24.4: leave, the SIDE1 + SIDE2 hold, thousandths.
         // LINK-19.8: the theme the screen is drawn in (0 7 1 1: 0 dark, 1 daylight, 2 night red, 3 cyberpunk, 4 Colour), so Live
         // View paints a `t` line's `-` (the screen's own background) and its own parts in the radio's colours
-        kns(l, "fm leave theme", &[app.radio.fm_on as u32, app.lpm_leave_progress().unwrap_or(0) as u32, ferrite_ui::theme::get() as u32]);
+        kns(
+            l,
+            "fm leave theme",
+            &[
+                app.radio.fm_on as u32,
+                app.lpm_leave_progress().unwrap_or(0) as u32,
+                ferrite_ui::theme::get() as u32,
+            ],
+        );
     }
     // LINK-13.4: receive audio's blocks made, dropped in the radio's queue, and the times one waited for room in the
     // cable's ring (decision 290; once any).
@@ -487,11 +596,30 @@ fn describe<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
                 crate::settings::Lock::All => b" lockmode=all",
             });
         }
-        kns(l, "scan watch inbox alert", &[b.scan as u32, b.watch as u32, b.inbox as u32, b.alert as u32]);
+        kns(
+            l,
+            "scan watch inbox alert",
+            &[
+                b.scan as u32,
+                b.watch as u32,
+                b.inbox as u32,
+                b.alert as u32,
+            ],
+        );
         kw(l, " gps=", GPS_WORDS, b.gps as usize);
         // SBAR-8: bt_on (a grey icon), and bt connected (blue); dry TX-48, SBAR-22; lpm PWR-24, SBAR-24; vox SBAR-25;
         // spk SBAR-26
-        let v = [b.bt_on as u32, b.bt as u32, cx.dev.battery_pct as u32, b.battery_low as u32, b.battery_cutoff as u32, b.dry as u32, b.lpm as u32, b.vox as u32, b.spk as u32];
+        let v = [
+            b.bt_on as u32,
+            b.bt as u32,
+            cx.dev.battery_pct as u32,
+            b.battery_low as u32,
+            b.battery_cutoff as u32,
+            b.dry as u32,
+            b.lpm as u32,
+            b.vox as u32,
+            b.spk as u32,
+        ];
         kns(l, "bt_on bt battery low cutoff dry lpm vox spk", &v);
         if b.sat != 0 {
             // SAT-20: the pass alarm's mark: minutes to the rise, or up
@@ -505,13 +633,26 @@ fn describe<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
         // PWR-26.6: the MCU clock (MHz, 0 in the simulators), switches since power on, the longest interrupts-held
         // time (us), and the governor's reasons (clocktree::why bits).
         let m = cx.dev.mcu;
-        kns(l, "mcu switches held_us why", &[m.mhz as u32, m.switches, m.held_us, m.why as u32]);
+        kns(
+            l,
+            "mcu switches held_us why",
+            &[m.mhz as u32, m.switches, m.held_us, m.why as u32],
+        );
         // SAFE-8.5: only when a switch was given up (the hang mark's step name)
         if m.stuck != 0 {
-            let _ = uwrite!(l, " clock_stuck={}", ferrite_core::hangmark::ui_step(m.stuck));
+            let _ = uwrite!(
+                l,
+                " clock_stuck={}",
+                ferrite_core::hangmark::ui_step(m.stuck)
+            );
         }
         // SELF-9.1, SELF-9.3: the CPU over the last 10 s, awake at 24 MHz and at the build's speed, the time at 24
-        for (k, v) in [("cpu", cx.dev.cpu_pct), ("cpu24", cx.dev.cpu_speeds[0]), ("cpu120", cx.dev.cpu_speeds[1]), ("at24", cx.dev.cpu_speeds[2])] {
+        for (k, v) in [
+            ("cpu", cx.dev.cpu_pct),
+            ("cpu24", cx.dev.cpu_speeds[0]),
+            ("cpu120", cx.dev.cpu_speeds[1]),
+            ("at24", cx.dev.cpu_speeds[2]),
+        ] {
             if let Some(v) = v {
                 kn(l, k, v as u32);
             }
@@ -528,7 +669,11 @@ fn describe<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
     }
     if let Some(t) = app.toast {
         if let Some(l) = d.ln() {
-            l.push(if t.center { b"popup ".as_slice() } else { b"toast " });
+            l.push(if t.center {
+                b"popup ".as_slice()
+            } else {
+                b"toast "
+            });
             q(l, t.head.as_bytes());
             sq(l, t.body.as_bytes());
         }
@@ -580,12 +725,31 @@ fn help(d: &mut Desc, at: &[u8], text: &[u8]) {
 }
 
 /// A label + value page ([`screens::table`]), row `sel` selected.
-fn table<S: ChannelStore>(app: &App, cx: &Cx<S>, t: &screens::table::Table<()>, sel: Option<u8>, d: &mut Desc) {
-    let ctx = screens::table::Ctx { app, live: cx.live, dev: cx.dev, x: &() };
+fn table<S: ChannelStore>(
+    app: &App,
+    cx: &Cx<S>,
+    t: &screens::table::Table<()>,
+    sel: Option<u8>,
+    d: &mut Desc,
+) {
+    let ctx = screens::table::Ctx {
+        app,
+        live: cx.live,
+        dev: cx.dev,
+        x: &(),
+    };
     for (i, (label, val)) in t.rows.iter().enumerate() {
         let mut b = Buf::<40>::new();
         val(&ctx, &mut b);
-        row(d, 0, label.as_bytes(), b.as_bytes(), sel == Some(i as u8), false, false);
+        row(
+            d,
+            0,
+            label.as_bytes(),
+            b.as_bytes(),
+            sel == Some(i as u8),
+            false,
+            false,
+        );
     }
 }
 
@@ -607,7 +771,15 @@ fn body<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
                 for (i, (name, ..)) in fm::OPTIONS.iter().enumerate() {
                     let mut v = Buf::<24>::new();
                     let changed = fm::option_text(app, cx.dev, i as u8, &mut v);
-                    row(d, i as u8 + 1, name.as_bytes(), v.as_bytes(), i as u8 == qk.row, changed, false);
+                    row(
+                        d,
+                        i as u8 + 1,
+                        name.as_bytes(),
+                        v.as_bytes(),
+                        i as u8 == qk.row,
+                        changed,
+                        false,
+                    );
                 }
                 let n = fm::OPTIONS.len() as u8;
                 row(d, n + 1, b"Saved stations", b">", qk.row == n, false, false);
@@ -616,7 +788,15 @@ fn body<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
             }
             for (i, item) in QUICK.into_iter().enumerate() {
                 let v = quick::row_value(app, item);
-                row(d, ((i + 1) % 10) as u8, item.name().as_bytes(), v.as_bytes(), i as u8 == qk.row, !app.is_default(item), app.greyed(item).is_some());
+                row(
+                    d,
+                    ((i + 1) % 10) as u8,
+                    item.name().as_bytes(),
+                    v.as_bytes(),
+                    i as u8 == qk.row,
+                    !app.is_default(item),
+                    app.greyed(item).is_some(),
+                );
             }
         }
         Screen::Advanced(a) => {
@@ -631,13 +811,29 @@ fn body<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
             }
             for (i, (name, _)) in advanced::GROUPS.iter().enumerate() {
                 let v = advanced::group_value(app, cx.store.count(), cx.dev, i);
-                row(d, i as u8 + 1, name.as_bytes(), v.as_bytes(), i as u8 == a.row, false, false);
+                row(
+                    d,
+                    i as u8 + 1,
+                    name.as_bytes(),
+                    v.as_bytes(),
+                    i as u8 == a.row,
+                    false,
+                    false,
+                );
             }
         }
         Screen::Group(g) => {
             for i in 0..g.items().len() as u8 {
                 let (name, v, dot, grey) = g.row(app, cx.dev, cx.store, i);
-                row(d, i + 1, name.as_bytes(), v.as_bytes(), i == g.row, dot, grey);
+                row(
+                    d,
+                    i + 1,
+                    name.as_bytes(),
+                    v.as_bytes(),
+                    i == g.row,
+                    dot,
+                    grey,
+                );
             }
             let (path, h) = g.help(app);
             help(d, path.as_bytes(), h.load().as_bytes());
@@ -645,7 +841,15 @@ fn body<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
         Screen::QGrid(g) => {
             for (i, (label, p)) in g.page.cells().iter().enumerate() {
                 let (v, dot, grey) = screens::qgrid::QGrid::value(app, cx.dev, p);
-                row(d, i as u8 + 1, label.as_bytes(), v.as_bytes(), i as u8 == g.cell, dot, grey);
+                row(
+                    d,
+                    i as u8 + 1,
+                    label.as_bytes(),
+                    v.as_bytes(),
+                    i as u8 == g.cell,
+                    dot,
+                    grey,
+                );
             }
             let (path, h) = g.help(app);
             help(d, path.as_bytes(), h.load().as_bytes());
@@ -655,28 +859,46 @@ fn body<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
             let bad = opts::malformed(o.of, cx.store.data()); // APRS-59.10
             for (i, (label, act, _)) in all.iter().enumerate() {
                 let v: &[u8] = match act {
-                    opts::Act::Open(screens::nav::Dest::AprsTraffic) if bad.0 > 0 => bad.1.as_bytes(),
+                    opts::Act::Open(screens::nav::Dest::AprsTraffic) if bad.0 > 0 => {
+                        bad.1.as_bytes()
+                    }
                     opts::Act::Open(_) => b">",
                     _ => b"",
                 };
-                row(d, i as u8 + 1, label.as_bytes(), v, i as u8 == o.row, false, false);
+                row(
+                    d,
+                    i as u8 + 1,
+                    label.as_bytes(),
+                    v,
+                    i as u8 == o.row,
+                    false,
+                    false,
+                );
             }
             row(d, 0, b"Full menu", b">", false, false, false);
             let (label, _, h) = all[o.row as usize % all.len()];
             let h = crate::text::load(h);
             if o.confirm {
                 ask(d, label.as_bytes(), b"?", h.as_bytes());
-            } else if bad.0 > 0 && matches!(all[o.row as usize % all.len()].1, opts::Act::Open(screens::nav::Dest::AprsTraffic)) {
+            } else if bad.0 > 0
+                && matches!(
+                    all[o.row as usize % all.len()].1,
+                    opts::Act::Open(screens::nav::Dest::AprsTraffic)
+                )
+            {
                 help(d, opts::title(o.of), bad.2.as_bytes());
             } else {
                 help(d, opts::title(o.of), h.as_bytes());
             }
         }
         Screen::Status(s) => table(app, cx, &status::PAGE, Some(s.row), d),
-        Screen::Link(l) if l.page == link::LinkPage::Status => table(app, cx, &link::STATUS, None, d),
+        Screen::Link(l) if l.page == link::LinkPage::Status => {
+            table(app, cx, &link::STATUS, None, d)
+        }
         Screen::Info(i) => {
             let mut b = Buf::<40>::new();
-            if let Some((head, text, _)) = info::message(i.page, cx.dev, app.transferring(), &mut b) {
+            if let Some((head, text, _)) = info::message(i.page, cx.dev, app.transferring(), &mut b)
+            {
                 if let Some(l) = d.ln() {
                     l.push(b"message ");
                     q(l, head.as_bytes());
@@ -685,10 +907,20 @@ fn body<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
                 }
             } else if !matches!(i.page, info::Page::Help(_)) {
                 let p = info::def(i.page);
-                let t = screens::table::Table { rows: p.rows, go: &[], y: 0, h: 0, style: w::KV_STATUS };
+                let t = screens::table::Table {
+                    rows: p.rows,
+                    go: &[],
+                    y: 0,
+                    h: 0,
+                    style: w::KV_STATUS,
+                };
                 table(app, cx, &t, None, d);
                 if !matches!(p.note, info::Note::None) {
-                    help(d, p.title.as_bytes(), info::note_text(i.page, p.note).as_bytes()); // the page's note under its rows
+                    help(
+                        d,
+                        p.title.as_bytes(),
+                        info::note_text(i.page, p.note).as_bytes(),
+                    ); // the page's note under its rows
                 }
             }
         }
@@ -710,7 +942,13 @@ fn body<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
             if let Some(l) = d.ln() {
                 l.push(b"ask ");
                 q(l, title.as_bytes());
-                kq(l, "goes", goes.map(crate::text::load).as_ref().map_or(&b""[..], |t| t.as_bytes()));
+                kq(
+                    l,
+                    "goes",
+                    goes.map(crate::text::load)
+                        .as_ref()
+                        .map_or(&b""[..], |t| t.as_bytes()),
+                );
                 kq(l, "kept", crate::text::load(kept).as_bytes());
             }
         }
@@ -739,12 +977,25 @@ fn body<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
                 l.push(b"transmit");
                 slot_word(l, t.slot);
                 // TX-48: dry, "Dry TX: no RF" shown
-                kns(l, "remote dial secs dry", &[app.remote_keyed() as u32, t.dial as u32, app.now.wrapping_sub(app.radio.t0) / 1000, app.dry_tx() as u32]);
+                kns(
+                    l,
+                    "remote dial secs dry",
+                    &[
+                        app.remote_keyed() as u32,
+                        t.dial as u32,
+                        app.now.wrapping_sub(app.radio.t0) / 1000,
+                        app.dry_tx() as u32,
+                    ],
+                );
             }
         }
         Screen::Emergency(e) => {
             if let Some(l) = d.ln() {
-                l.push(if e.aprs { b"aprs" as &[u8] } else { b"emergency" });
+                l.push(if e.aprs {
+                    b"aprs" as &[u8]
+                } else {
+                    b"emergency"
+                });
                 slot_word(l, e.slot);
             }
         }
@@ -817,8 +1068,24 @@ fn body<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
                 let (f, rssi, now) = c.shown(app, cx.live);
                 l.push(b"counter freq=");
                 mhz(l, f);
-                kq(l, "s", if f == 0 { Buf::new() } else { w::s_text(rssi) }.as_bytes());
-                kns(l, "meter live hold", &[if f == 0 { 0 } else { w::meter_level(rssi) as u32 }, now as u32, c.hold as u32]);
+                kq(
+                    l,
+                    "s",
+                    if f == 0 { Buf::new() } else { w::s_text(rssi) }.as_bytes(),
+                );
+                kns(
+                    l,
+                    "meter live hold",
+                    &[
+                        if f == 0 {
+                            0
+                        } else {
+                            w::meter_level(rssi) as u32
+                        },
+                        now as u32,
+                        c.hold as u32,
+                    ],
+                );
             }
         }
         Screen::Permit(p) => {
@@ -831,11 +1098,23 @@ fn body<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
                 v.push(super::screens::permit::ms_text(ms).as_bytes());
                 let mut name = Buf::<8>::new();
                 let _ = uwrite!(name, "Step {}", i + 1);
-                row(d, i as u8 + 1, name.as_bytes(), v.as_bytes(), p.row as usize == i, false, false);
+                row(
+                    d,
+                    i as u8 + 1,
+                    name.as_bytes(),
+                    v.as_bytes(),
+                    p.row as usize == i,
+                    false,
+                    false,
+                );
             }
             if let Some(l) = d.ln() {
                 let _ = uwrite!(l, "permit on={} col={}", app.set.permit_on as u8, p.col);
-                kq(l, "total", super::screens::permit::total_text(app).as_bytes());
+                kq(
+                    l,
+                    "total",
+                    super::screens::permit::total_text(app).as_bytes(),
+                );
             }
         }
         Screen::Squelch(sq) => {
@@ -845,7 +1124,11 @@ fn body<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
                 let _ = uwrite!(l, "squelch level={}", app.sq_level(app.active));
                 kn(l, "open", lv.squelch_open as u32);
                 kq(l, "s", w::s_text(lv.rssi).as_bytes());
-                kq(l, "floor", sq.floor_text(lv.rssi, lv.squelch_open).as_bytes());
+                kq(
+                    l,
+                    "floor",
+                    sq.floor_text(lv.rssi, lv.squelch_open).as_bytes(),
+                );
             }
         }
         Screen::Scope(sc) => {
@@ -855,12 +1138,29 @@ fn body<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
                 kn(l, "step", scope::step_of(app) as u32 * 10);
                 let n = scope::bars_n(app);
                 kn(l, "bars", n as u32);
-                if let ferrite_core::msg::ModeLive::Scope { bars, n: swept, sweeps, .. } = cx.live.mode {
+                if let ferrite_core::msg::ModeLive::Scope {
+                    bars,
+                    n: swept,
+                    sweeps,
+                    ..
+                } = cx.live.mode
+                {
                     let swept = (swept as usize).min(n);
-                    kns(l, "swept blank sweeps", &[swept as u32, bars[..swept].iter().filter(|&&b| b == 0).count() as u32, sweeps as u32]);
+                    kns(
+                        l,
+                        "swept blank sweeps",
+                        &[
+                            swept as u32,
+                            bars[..swept].iter().filter(|&&b| b == 0).count() as u32,
+                            sweeps as u32,
+                        ],
+                    );
                 }
                 l.push(b" marker=");
-                mhz(l, scope::bar_freq(app.radio.centre, scope::step_of(app), n, sc.marker as i32));
+                mhz(
+                    l,
+                    scope::bar_freq(app.radio.centre, scope::step_of(app), n, sc.marker as i32),
+                );
                 kn(l, "listen", sc.listen as u32);
             }
         }
@@ -907,10 +1207,16 @@ fn body<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
                     kn(l, "rows", b.len() as u32);
                 }
             }
-            if let Some(k) = crate::screens::contacts::service(cx.store.data().draft().to.as_bytes()) {
+            if let Some(k) =
+                crate::screens::contacts::service(cx.store.data().draft().to.as_bytes())
+            {
                 if let Some(l) = d.ln() {
                     l.push(b"service");
-                    kq(l, "format", crate::screens::contacts::SERVICES[k].2.as_bytes());
+                    kq(
+                        l,
+                        "format",
+                        crate::screens::contacts::SERVICES[k].2.as_bytes(),
+                    );
                 }
             }
         }
@@ -948,28 +1254,46 @@ fn body<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
         Screen::AprsTraffic(st) => {
             let data = cx.store.data();
             let t = data.traffic();
-            st.cur.rows(t.map_or(0, |t| t.len()), screens::lists::ROWS2C, &|_| true, |_, i| {
-                if let (Some(r), Some(l)) = (t.and_then(|t| t.get(i)), d.ln()) {
-                    let (title, sub, age, _) = aprs::traffic_row(&r, data, app.set.units);
-                    l.push(b"traffic ");
-                    q(l, title.as_bytes());
-                    sq(l, sub.as_bytes());
-                    sq(l, age.as_bytes());
-                    if i == st.cur.sel {
-                        l.push(b" sel");
+            st.cur.rows(
+                t.map_or(0, |t| t.len()),
+                screens::lists::ROWS2C,
+                &|_| true,
+                |_, i| {
+                    if let (Some(r), Some(l)) = (t.and_then(|t| t.get(i)), d.ln()) {
+                        let (title, sub, age, _) = aprs::traffic_row(&r, data, app.set.units);
+                        l.push(b"traffic ");
+                        q(l, title.as_bytes());
+                        sq(l, sub.as_bytes());
+                        sq(l, age.as_bytes());
+                        if i == st.cur.sel {
+                            l.push(b" sel");
+                        }
                     }
-                }
-            });
+                },
+            );
         }
         // APRS-53: the Sent page's rows on the page: `row 0 "4 min ago" "by VE3RSB-1"`, `grey` when not heard back
         Screen::AprsSent(st) => {
             let data = cx.store.data();
-            st.cur.rows(data.beacons_sent(), screens::lists::ROWS2, &|_| true, |_, i| {
-                if let Some(e) = data.beacon_sent(i) {
-                    let (ago, by, heard) = aprs::sent_row(&e);
-                    row(d, 0, ago.as_bytes(), by.as_bytes(), i == st.cur.sel, false, !heard);
-                }
-            });
+            st.cur.rows(
+                data.beacons_sent(),
+                screens::lists::ROWS2,
+                &|_| true,
+                |_, i| {
+                    if let Some(e) = data.beacon_sent(i) {
+                        let (ago, by, heard) = aprs::sent_row(&e);
+                        row(
+                            d,
+                            0,
+                            ago.as_bytes(),
+                            by.as_bytes(),
+                            i == st.cur.sel,
+                            false,
+                            !heard,
+                        );
+                    }
+                },
+            );
         }
         _ => {}
     }
@@ -985,7 +1309,11 @@ fn acars_lines<S: ChannelStore>(app: &App, cx: &Cx<S>, s: &screens::acars::Acars
     let live = cx.store.data().acars();
     l.push(b"acars");
     kq(l, "page", if s.detail { b"message" } else { b"list" });
-    kns(l, "n sel", &[live.map_or(0, |a| a.len()) as u32, s.cur.sel as u32]);
+    kns(
+        l,
+        "n sel",
+        &[live.map_or(0, |a| a.len()) as u32, s.cur.sel as u32],
+    );
     let mut f = Buf::<16>::new();
     screens::lists::mhz_text(app.acars_pick(), &mut f);
     kq(l, "freq", f.as_bytes());
@@ -1005,13 +1333,33 @@ fn acars_lines<S: ChannelStore>(app: &App, cx: &Cx<S>, s: &screens::acars::Acars
     if s.air != u16::MAX {
         kn(l, "airlines", s.air as u32);
     }
-    kns(l, "text radio", &[app.set.acars_text as u32, app.acars_decoding(cx.live) as u32]);
+    kns(
+        l,
+        "text radio",
+        &[
+            app.set.acars_text as u32,
+            app.acars_decoding(cx.live) as u32,
+        ],
+    );
     let mut t = [0u8; 32];
-    if let Some((m, n)) = live.filter(|_| s.detail).and_then(|a| a.get(s.cur.sel, &mut t)) {
+    if let Some((m, n)) = live
+        .filter(|_| s.detail)
+        .and_then(|a| a.get(s.cur.sel, &mut t))
+    {
         kq(l, "flight", m.flight());
         kq(l, "reg", m.reg());
         kq(l, "label", &ferrite_core::acars::label_text(m.label));
-        kns(l, "up crc blocks data line", &[m.up() as u32, m.crc_ok() as u32, m.blocks as u32, m.is_data() as u32, s.line as u32]);
+        kns(
+            l,
+            "up crc blocks data line",
+            &[
+                m.up() as u32,
+                m.crc_ok() as u32,
+                m.blocks as u32,
+                m.is_data() as u32,
+                s.line as u32,
+            ],
+        );
         if m.label == *b"SQ" {
             let mut b = Buf::<8>::new();
             match ferrite_core::acars::squitter(&t[..n.min(t.len())]) {
@@ -1045,7 +1393,15 @@ fn sstv_lines<S: ChannelStore>(app: &App, cx: &Cx<S>, s: &screens::sstv::Sstv, d
         match h {
             None => kq(l, "slot", b"empty"),
             Some(h) => {
-                kq(l, "slot", if st.view < ferrite_core::sstv::FIRST_RX { b"send" } else { b"rx" });
+                kq(
+                    l,
+                    "slot",
+                    if st.view < ferrite_core::sstv::FIRST_RX {
+                        b"send"
+                    } else {
+                        b"rx"
+                    },
+                );
                 kq(l, "mode", ferrite_core::sstv::mode_name(h.vis).as_bytes());
                 match h.lines {
                     Some(n) => kns(l, "lines complete", &[n as u32, h.complete as u32]),
@@ -1057,7 +1413,11 @@ fn sstv_lines<S: ChannelStore>(app: &App, cx: &Cx<S>, s: &screens::sstv::Sstv, d
     match s.send {
         Some(i) => {
             kq(l, "page", b"send");
-            kq(l, "send", ferrite_core::sstv::mode_name(SEND_MODES[i as usize % SEND_MODES.len()]).as_bytes());
+            kq(
+                l,
+                "send",
+                ferrite_core::sstv::mode_name(SEND_MODES[i as usize % SEND_MODES.len()]).as_bytes(),
+            );
         }
         None => kq(l, "page", b"main"),
     }
@@ -1096,14 +1456,32 @@ fn sat_lines(app: &App, s: &screens::sat::SatScr, d: &mut Desc) {
             State::NoClock => b"no-clock",
         };
         kq(l, "state", st);
-        kns(l, "done all passes alarm picker", &[sh.done as u32, sh.all as u32, sh.rows as u32, app.sat.alarm_lead as u32, s.picker as u32]);
+        kns(
+            l,
+            "done all passes alarm picker",
+            &[
+                sh.done as u32,
+                sh.all as u32,
+                sh.rows as u32,
+                app.sat.alarm_lead as u32,
+                s.picker as u32,
+            ],
+        );
     }
     // SAT-22: the satellite's options, as the options pages give theirs
     if s.opt != 0 {
         for (i, (name, _)) in screens::sat::OPT_ROWS.iter().enumerate() {
             let mut v = Buf::<16>::new();
             screens::sat::opt_value(app, s.sat, i as u8 + 1, &mut v);
-            row(d, i as u8 + 1, name.as_bytes(), v.as_bytes(), i as u8 + 1 == s.opt, false, false);
+            row(
+                d,
+                i as u8 + 1,
+                name.as_bytes(),
+                v.as_bytes(),
+                i as u8 + 1 == s.opt,
+                false,
+                false,
+            );
         }
         row(d, 0, b"Full menu", b">", false, false, false);
         return;
@@ -1112,12 +1490,22 @@ fn sat_lines(app: &App, s: &screens::sat::SatScr, d: &mut Desc) {
         for i in sh.top as usize..(sh.top as usize + 11).min(sh.rows as usize) {
             let (mut n, mut v) = (Buf::<16>::new(), Buf::<32>::new());
             if screens::sat::row_text(app, s, i, &mut n, &mut v) {
-                row(d, i as u8 + 1, n.as_bytes(), v.as_bytes(), i == sh.sel as usize, false, false);
+                row(
+                    d,
+                    i as u8 + 1,
+                    n.as_bytes(),
+                    v.as_bytes(),
+                    i == sh.sel as usize,
+                    false,
+                    false,
+                );
             }
         }
         return;
     }
-    let Some((p, sat, t, pr)) = app.sat_cur() else { return };
+    let Some((p, sat, t, pr)) = app.sat_cur() else {
+        return;
+    };
     let now = app.sat_now().unwrap_or(0);
     if let Some(l) = d.ln() {
         l.push(b"pass ");
@@ -1131,7 +1519,17 @@ fn sat_lines(app: &App, s: &screens::sat::SatScr, d: &mut Desc) {
         let _ = uwrite!(l, " tone={}.{}", t.tone / 10, t.tone % 10);
         kn(l, "hd", pr.hd as u32);
         let _ = uwrite!(l, " trim={}", pr.trim as i32 * 10);
-        kns(l, "tp power uhf_only up_now max", &[pr.tp as u32 + 1, pr.power as u32, pr.uhf_only as u32, p.up(now) as u32, p.max_el as u32]);
+        kns(
+            l,
+            "tp power uhf_only up_now max",
+            &[
+                pr.tp as u32 + 1,
+                pr.power as u32,
+                pr.uhf_only as u32,
+                p.up(now) as u32,
+                p.max_el as u32,
+            ],
+        );
     }
 }
 
@@ -1146,7 +1544,15 @@ fn hf_lines<S: ChannelStore>(app: &App, cx: &Cx<S>, h: screens::hf::Hf, d: &mut 
     }
     if let Some((sel, vals)) = &v.menu {
         for (i, (name, val)) in screens::hf::option_names().zip(vals).enumerate() {
-            row(d, i as u8 + 1, name.as_bytes(), val.as_bytes(), i as u8 == *sel, false, false);
+            row(
+                d,
+                i as u8 + 1,
+                name.as_bytes(),
+                val.as_bytes(),
+                i as u8 == *sel,
+                false,
+                false,
+            );
         }
         row(d, 0, b"Full menu", b">", false, false, false);
         return;
@@ -1182,9 +1588,28 @@ fn xb_lines<S: ChannelStore>(app: &App, cx: &Cx<S>, c: screens::xb::Crossband, d
             // XB-20.6: who started it; XB-15: SIDE1 listening; XB-16: the strip's columns each way
             l.push(b"xb running=1");
             kn(l, "state", x.state as u32);
-            let _ = uwrite!(l, " by={} side1={} side2={}", xb::by_word(app.radio.xb_by), letter(cfg.side1) as char, letter(cfg.side2) as char);
-            let (ab, ba) = (x.strip.iter().filter(|&&v| v > 0).count() as u32, x.strip.iter().filter(|&&v| v < 0).count() as u32);
-            kns(l, "pass passes listen ab ba", &[x.pass_s as u32, x.passes as u32, (app.radio.xb_by & xb::LISTEN != 0) as u32, ab, ba]);
+            let _ = uwrite!(
+                l,
+                " by={} side1={} side2={}",
+                xb::by_word(app.radio.xb_by),
+                letter(cfg.side1) as char,
+                letter(cfg.side2) as char
+            );
+            let (ab, ba) = (
+                x.strip.iter().filter(|&&v| v > 0).count() as u32,
+                x.strip.iter().filter(|&&v| v < 0).count() as u32,
+            );
+            kns(
+                l,
+                "pass passes listen ab ba",
+                &[
+                    x.pass_s as u32,
+                    x.passes as u32,
+                    (app.radio.xb_by & xb::LISTEN != 0) as u32,
+                    ab,
+                    ba,
+                ],
+            );
         }
         for (name, v) in xb::CELLS.iter().zip(xb::cells(&cfg, &x)) {
             row(d, 0, name, v.as_bytes(), false, false, false);
@@ -1207,7 +1632,15 @@ fn xb_lines<S: ChannelStore>(app: &App, cx: &Cx<S>, c: screens::xb::Crossband, d
         }
     }
     for (i, (name, v)) in xb::grid_names().iter().zip(&grid).enumerate() {
-        row(d, 0, name.as_bytes(), v.as_bytes(), c.cell as usize == 2 + i, false, false);
+        row(
+            d,
+            0,
+            name.as_bytes(),
+            v.as_bytes(),
+            c.cell as usize == 2 + i,
+            false,
+            false,
+        );
     }
     for (k, t) in &checks {
         if let Some(l) = d.ln() {
@@ -1226,7 +1659,15 @@ fn zones_lines<S: ChannelStore>(app: &App, cx: &Cx<S>, z: screens::zones::Zones,
     if let Some(r) = z.edit() {
         for i in 0..EDITOR_ROWS {
             let (label, v, dot) = editor_row(st, z.cur.sel, i);
-            row(d, 0, label.as_bytes(), v.as_bytes(), i as u8 == r, dot, false);
+            row(
+                d,
+                0,
+                label.as_bytes(),
+                v.as_bytes(),
+                i as u8 == r,
+                dot,
+                false,
+            );
         }
         return;
     }
@@ -1265,7 +1706,11 @@ fn zones_lines<S: ChannelStore>(app: &App, cx: &Cx<S>, z: screens::zones::Zones,
             if r.count == 0 {
                 l.push(b" grey");
             }
-            l.push(if zone == crate::local::LOCAL { b" kind=local" } else { b" kind=zone" }); // CHAN-34
+            l.push(if zone == crate::local::LOCAL {
+                b" kind=local"
+            } else {
+                b" kind=zone"
+            }); // CHAN-34
             let mut c = Buf::<16>::new();
             r.chip_words(&mut c);
             kq(l, "chips", c.as_bytes());
@@ -1325,7 +1770,9 @@ fn slot_word(l: &mut Line, s: u8) {
 /// "call|age|distance"), `unread=` and `from=` (APRS-17.2.4), `fate=` (APRS-17.2.3), `bottom=` (the beacon row),
 /// `nofix=1` (APRS-17.2.5). The card line is near its room.
 fn aprs_card_line<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
-    let Some(k) = app.aprs_card(cx.store.data()) else { return };
+    let Some(k) = app.aprs_card(cx.store.data()) else {
+        return;
+    };
     let Some(l) = d.ln() else { return };
     l.push(b"aprs_card");
     if let Some((t, _)) = app.aprs_priority() {
@@ -1333,7 +1780,13 @@ fn aprs_card_line<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
     }
     for (i, r) in k.rows[..k.rows_n as usize].iter().enumerate() {
         let mut b = Buf::<40>::new();
-        let _ = uwrite!(b, "{}|{}|{}", screens::lists::Txt(r.call.as_bytes()), screens::lists::Txt(r.age.as_bytes()), screens::lists::Txt(r.right.as_bytes()));
+        let _ = uwrite!(
+            b,
+            "{}|{}|{}",
+            screens::lists::Txt(r.call.as_bytes()),
+            screens::lists::Txt(r.age.as_bytes()),
+            screens::lists::Txt(r.right.as_bytes())
+        );
         kq(l, ["r1", "r2", "r3"][i], b.as_bytes());
     }
     if k.unread > 0 {
@@ -1358,7 +1811,16 @@ fn aprs_sq_line<S: ChannelStore>(app: &App, cx: &Cx<S>, d: &mut Desc) {
     let Some(l) = d.ln() else { return };
     let q = cx.live.aprs_sq;
     l.push(b"aprs_sq");
-    kns(l, "opens short spikes settle", &[q.opens as u32, q.short as u32, q.spikes as u32, q.settle as u32]);
+    kns(
+        l,
+        "opens short spikes settle",
+        &[
+            q.opens as u32,
+            q.short as u32,
+            q.spikes as u32,
+            q.settle as u32,
+        ],
+    );
 }
 
 fn card<S: ChannelStore>(app: &App, cx: &Cx<S>, s: u8, d: &mut Desc) {
@@ -1401,7 +1863,12 @@ fn card<S: ChannelStore>(app: &App, cx: &Cx<S>, s: u8, d: &mut Desc) {
         // the stations heard; C's own VFO (AM, say) is put aside meanwhile, so its chips would mislead.
         let data = cx.store.data();
         let mut last = Buf::<80>::new();
-        match app.aprs_card(data).filter(|k| matches!(k.holder, crate::aprs::Holder::Mode | crate::aprs::Holder::Pager)) {
+        match app.aprs_card(data).filter(|k| {
+            matches!(
+                k.holder,
+                crate::aprs::Holder::Mode | crate::aprs::Holder::Pager
+            )
+        }) {
             // LINK-19.4: APRS mode's bottom line as drawn (the last heard since power-on, APRS-17.2)
             Some(k) => last.push(k.line.as_bytes()),
             None => crate::aprs::last_text(data, &mut last),
@@ -1459,13 +1926,21 @@ fn card<S: ChannelStore>(app: &App, cx: &Cx<S>, s: u8, d: &mut Desc) {
         kq(l, "tone", t.as_bytes());
         kq(l, "shift", o.as_bytes());
         // HOME-4.2: the chip as drawn, "No TX" where PTT can never transmit
-        kq(l, "power", crate::screens::transmit::power_name(app, s).as_bytes());
+        kq(
+            l,
+            "power",
+            crate::screens::transmit::power_name(app, s).as_bytes(),
+        );
     }
     // HOME-19: the channel's distance and direction as drawn ("NE 2.3km"): under a name on the watch and single
     // layouts, on the value line where it fits on the activity layout
     let pl = screens::home::place_now(app, s, cx.live, cx.store);
     let fits = match app.home_layout() {
-        2 => screens::layouts::place_fits(pl.as_bytes(), t.as_bytes(), crate::screens::transmit::power_name(app, s).as_bytes()),
+        2 => screens::layouts::place_fits(
+            pl.as_bytes(),
+            t.as_bytes(),
+            crate::screens::transmit::power_name(app, s).as_bytes(),
+        ),
         0 | 1 => !name.is_empty(),
         _ => false,
     };
@@ -1478,7 +1953,15 @@ fn card<S: ChannelStore>(app: &App, cx: &Cx<S>, s: u8, d: &mut Desc) {
     } else {
         kq(l, "s", w::s_text(lv.rssi).as_bytes());
     }
-    kns(l, "meter rx scan", &[w::meter_level(lv.rssi) as u32, lv.squelch_open as u32, lv.scanning as u32]);
+    kns(
+        l,
+        "meter rx scan",
+        &[
+            w::meter_level(lv.rssi) as u32,
+            lv.squelch_open as u32,
+            lv.scanning as u32,
+        ],
+    );
     l.push(match kind {
         1 => b" kind=aprs".as_slice(),
         2 => b" kind=broadcast",
@@ -1496,7 +1979,11 @@ fn bcast_line<S: ChannelStore>(app: &App, cx: &Cx<S>, s: u8, d: &mut Desc) {
     let (stereo, rssi, snr, text, _, _) = screens::home::bcast_shown(app, cx.live, s);
     let _ = uwrite!(l, "bcast {} ", letter(s) as char);
     q(l, text.as_bytes());
-    kns(l, "stereo dbuv snr", &[stereo as u32, rssi as u32, snr as u32]);
+    kns(
+        l,
+        "stereo dbuv snr",
+        &[stereo as u32, rssi as u32, snr as u32],
+    );
 }
 
 /// The screen's stable id: its [`Screen`] variant.
@@ -1552,6 +2039,7 @@ pub fn id(s: Screen) -> &'static str {
         Screen::Zones(_) => "Zones",
         Screen::ScanLists(_) => "ScanLists",
         Screen::Recall(_) => "Recall",
+        Screen::Decode(_) => "Decode",
         Screen::PosEntry(_) => "PosEntry",
         Screen::SameCodes(_) => "SameCodes",
         Screen::AutoReply(_) => "AutoReply",
@@ -1585,12 +2073,23 @@ pub fn key_name(code: u8) -> &'static str {
 }
 
 /// Other names a key answers to.
-const ALIASES: [(&str, u8); 8] = [("OK", 6), ("EXIT", 9), ("*", 13), ("#", 21), ("PF1", 0), ("PF2", 1), ("ABC", 3), ("V/M", 2)];
+const ALIASES: [(&str, u8); 8] = [
+    ("OK", 6),
+    ("EXIT", 9),
+    ("*", 13),
+    ("#", 21),
+    ("PF1", 0),
+    ("PF2", 1),
+    ("ABC", 3),
+    ("V/M", 2),
+];
 
 /// A key's stock code by name, any case.
 pub fn key_code(name: &[u8]) -> Option<u8> {
     let is = |n: &str| n.as_bytes().eq_ignore_ascii_case(name);
-    (0..=ferrite_core::link::key::LAST_CODE).find(|&c| is(key_name(c))).or_else(|| ALIASES.iter().find(|(n, _)| is(n)).map(|a| a.1))
+    (0..=ferrite_core::link::key::LAST_CODE)
+        .find(|&c| is(key_name(c)))
+        .or_else(|| ALIASES.iter().find(|(n, _)| is(n)).map(|a| a.1))
 }
 
 /// `ui keys`, line `i`: each key's name, its stock code and its other names; then the knob.
@@ -1630,7 +2129,17 @@ pub fn radio_line<S: ChannelStore>(app: &App, st: &S, dev: &Device, i: u16, l: &
             l.push(b" build=");
             l.push(ferrite_core::build().as_bytes());
             // SELF-5.1: official
-            kns(l, "official tx bench dry region", &[ferrite_core::OFFICIAL as u32, dev.tx_built as u32, dev.bench as u32, app.dry_tx() as u32, app.set.region as u32]);
+            kns(
+                l,
+                "official tx bench dry region",
+                &[
+                    ferrite_core::OFFICIAL as u32,
+                    dev.tx_built as u32,
+                    dev.bench as u32,
+                    app.dry_tx() as u32,
+                    app.set.region as u32,
+                ],
+            );
         }
         1 => {
             let _ = uwrite!(l, "mcu idcode=0x{:x}", t.idcode);
@@ -1641,7 +2150,11 @@ pub fn radio_line<S: ChannelStore>(app: &App, st: &S, dev: &Device, i: u16, l: &
             if let Some(c) = dev.mcu_temp {
                 let _ = uwrite!(l, " temp={}", c);
             }
-            kns(l, "stack_free ram_statics decoder_gap", &[dev.stack_free, dev.ram_statics, dev.decoder_gap_ms]);
+            kns(
+                l,
+                "stack_free ram_statics decoder_gap",
+                &[dev.stack_free, dev.ram_statics, dev.decoder_gap_ms],
+            );
         }
         2 => {
             let _ = uwrite!(l, "flash id=0x{:x}", t.flash_id);
@@ -1661,9 +2174,20 @@ pub fn radio_line<S: ChannelStore>(app: &App, st: &S, dev: &Device, i: u16, l: &
             kns(l, "layout found", &[own, found]);
         }
         3 => {
-            const _: () = assert!(CalState::CrcMismatch as usize == 4 && CalFault::Unchecked as usize == 6);
-            kw(l, "cal state=", "unknown ok blank invalid crc_mismatch", t.cal as usize);
-            kw(l, " fault=", "none pa_curve level_order windows trim tone_gain unchecked", t.cal_fault as usize);
+            const _: () =
+                assert!(CalState::CrcMismatch as usize == 4 && CalFault::Unchecked as usize == 6);
+            kw(
+                l,
+                "cal state=",
+                "unknown ok blank invalid crc_mismatch",
+                t.cal as usize,
+            );
+            kw(
+                l,
+                " fault=",
+                "none pa_curve level_order windows trim tone_gain unchecked",
+                t.cal_fault as usize,
+            );
             let _ = uwrite!(l, " at={},{},{}", t.cal_at[0], t.cal_at[1], t.cal_at[2]);
             let _ = uwrite!(l, " battery_trim={}", t.battery_trim);
         }
@@ -1671,28 +2195,62 @@ pub fn radio_line<S: ChannelStore>(app: &App, st: &S, dev: &Device, i: u16, l: &
             let _ = uwrite!(l, "chips bk4829=0x{:x}", t.chips);
             kn(l, "si4732", t.si4732 as u32);
             l.push(b" si_rev=");
-            let rev = t.si_rev.map(|c| if c.is_ascii_graphic() { c } else { b'.' });
+            let rev = t
+                .si_rev
+                .map(|c| if c.is_ascii_graphic() { c } else { b'.' });
             q(l, &rev);
             kn(l, "ssb_patch", t.ssb_patch as u32);
         }
         5 => {
             l.push(b"data");
-            kns(l, "channels zones presets lists_gen", &[st.count() as u32, st.zones() as u32, st.data().presets() as u32, crate::link::lists_gen(st)]);
+            kns(
+                l,
+                "channels zones presets lists_gen",
+                &[
+                    st.count() as u32,
+                    st.zones() as u32,
+                    st.data().presets() as u32,
+                    crate::link::lists_gen(st),
+                ],
+            );
         }
         6 => {
             l.push(b"power");
-            kns(l, "mv pct low cutoff spkmic", &[dev.battery_mv as u32, dev.battery_pct as u32, dev.battery_low as u32, dev.battery_cutoff as u32, dev.spkmic as u32]);
+            kns(
+                l,
+                "mv pct low cutoff spkmic",
+                &[
+                    dev.battery_mv as u32,
+                    dev.battery_pct as u32,
+                    dev.battery_low as u32,
+                    dev.battery_cutoff as u32,
+                    dev.spkmic as u32,
+                ],
+            );
         }
         7 => {
             kw(l, "gps state=", GPS_WORDS, dev.gps as usize);
-            kns(l, "sats clock bt_on bt", &[dev.sats as u32, dev.clock_min.is_some() as u32, app.bt_on() as u32, dev.bt as u32]);
+            kns(
+                l,
+                "sats clock bt_on bt",
+                &[
+                    dev.sats as u32,
+                    dev.clock_min.is_some() as u32,
+                    app.bt_on() as u32,
+                    dev.bt as u32,
+                ],
+            );
         }
         9 => {
             // where the flash's time goes (counters since power-on)
             let [r, rb, p, e, s, w, ps, lf] = ferrite_core::flashstats::all();
             l.push(b"flashwork");
             let spins = ferrite_core::flashstats::SPINS.load(core::sync::atomic::Ordering::Relaxed); // SAFE-8.6
-            kns(l, "reads read_kb programs erases suspends wait_ms passes local_finds spins", &[r, rb / 1024, p, e, s, w / 1000, ps, lf, spins]);
+            kns(
+                l,
+                "reads read_kb programs erases suspends wait_ms passes local_finds spins",
+                &[r, rb / 1024, p, e, s, w / 1000, ps, lf, spins],
+            );
         }
         8 => {
             l.push(b"restart");

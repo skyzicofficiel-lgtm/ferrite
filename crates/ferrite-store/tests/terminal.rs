@@ -51,11 +51,27 @@ fn source() -> (App, Store) {
         let mut n = Name::new();
         n.push(b"Zone ");
         n.push(&[b'A' + z]);
-        let cfg = ZoneCfg { scan_all: z % 2 == 0, shown: z % 3 != 0, resume: z % 13, dwell: if z % 4 == 0 { 255 } else { z }, pri: [Some(z as u16), None], ..ZoneCfg::default() };
+        let cfg = ZoneCfg {
+            scan_all: z % 2 == 0,
+            shown: z % 3 != 0,
+            resume: z % 13,
+            dwell: if z % 4 == 0 { 255 } else { z },
+            pri: [Some(z as u16), None],
+            ..ZoneCfg::default()
+        };
         assert!(s.request(Op::PutZone(z as u16, n, cfg)));
     }
     for i in 0..10u8 {
-        let p = RangePreset { name: Buf::from(b"Range"), start: mhz(140) + i as u32 * 100_000, end: mhz(150), step: i, mode: i % 3, narrow: i % 2 == 0, skips: 0, resume: i % 13 };
+        let p = RangePreset {
+            name: Buf::from(b"Range"),
+            start: mhz(140) + i as u32 * 100_000,
+            end: mhz(150),
+            step: i,
+            mode: i % 3,
+            narrow: i % 2 == 0,
+            skips: 0,
+            resume: i % 13,
+        };
         assert!(s.request(Op::PutPreset(i, p)));
     }
     for n in 0..300u16 {
@@ -81,8 +97,23 @@ fn source() -> (App, Store) {
             split: n % 7 == 3,
         };
         // a split: TX on 70 cm while RX is on 2 m, low power (the 1.25 m cap goes by TX)
-        let cfg = if cfg.split { SlotCfg { offset: mhz(446) as i32 + (n as i32 % 16) * 1250, ..cfg } } else { cfg };
-        let mut c = Channel { num: n * 3, zone: if n % 21 == 20 { NO_ZONE } else { n % 21 }, rx: mhz(144) + (k * 1250) % 400_000, name: [0; 16], cfg, flags: (n % 8) as u8, tones: 0 };
+        let cfg = if cfg.split {
+            SlotCfg {
+                offset: mhz(446) as i32 + (n as i32 % 16) * 1250,
+                ..cfg
+            }
+        } else {
+            cfg
+        };
+        let mut c = Channel {
+            num: n * 3,
+            zone: if n % 21 == 20 { NO_ZONE } else { n % 21 },
+            rx: mhz(144) + (k * 1250) % 400_000,
+            name: [0; 16],
+            cfg,
+            flags: (n % 8) as u8,
+            tones: 0,
+        };
         c.set_name(format!("{}\"{}", if n % 7 == 0 { "q\\" } else { "C" }, n).as_bytes());
         assert!(s.apply(ChanWrite::Put { ch: c, from: None }));
     }
@@ -135,7 +166,11 @@ fn dump_load_through_the_terminal_into_flash() {
         poll(&mut b, &mut term, &s, &mut out, &mut now);
     }
     let shown = String::from_utf8_lossy(&out.0);
-    assert!(shown.contains(" 0 refused."), "{}", &shown[shown.len().saturating_sub(600)..]);
+    assert!(
+        shown.contains(" 0 refused."),
+        "{}",
+        &shown[shown.len().saturating_sub(600)..]
+    );
     assert!(s.idle());
     assert_eq!(dump(&b, &s), text);
     // In the flash, not just in RAM: the same after a remount.
@@ -178,26 +213,204 @@ fn sat_paste_through_the_terminal() {
     }
     let shown = String::from_utf8_lossy(&out.0).to_string();
     assert!(shown.contains("Paste satellites"), "{shown}");
-    assert!(shown.contains("3 applied, 1 refused"), "{}", &shown[shown.len().saturating_sub(400)..]);
+    assert!(
+        shown.contains("3 applied, 1 refused"),
+        "{}",
+        &shown[shown.len().saturating_sub(400)..]
+    );
     let iss = s.sat_rec(0).unwrap();
-    assert_eq!((iss.id, iss.name(), iss.ntp), (25_544, &b"ISS (ZARYA)"[..], 0));
+    assert_eq!(
+        (iss.id, iss.name(), iss.ntp),
+        (25_544, &b"ISS (ZARYA)"[..], 0)
+    );
     assert_eq!(iss.el.epoch % 86_400, 6 * 3600, "the CSV's newer elements");
     assert_eq!(s.sat_rec(1).unwrap().id, 27_607);
     let dev = Device::default();
     let mut l = cmd::Line::new();
     let list = |i| {
         let mut l2 = cmd::Line::new();
-        cmd::list_line(&b, &s, &dev, &LiveAll::default(), cmd::List::Sats, i, &mut l2).then(|| String::from_utf8_lossy(l2.as_bytes()).to_string())
+        cmd::list_line(
+            &b,
+            &s,
+            &dev,
+            &LiveAll::default(),
+            cmd::List::Sats,
+            i,
+            &mut l2,
+        )
+        .then(|| String::from_utf8_lossy(l2.as_bytes()).to_string())
     };
-    assert!(list(0).unwrap().starts_with("1 ISS (ZARYA) #25544"), "{:?}", list(0));
+    assert!(
+        list(0).unwrap().starts_with("1 ISS (ZARYA) #25544"),
+        "{:?}",
+        list(0)
+    );
     assert!(list(1).unwrap().starts_with("2 SO-50 #27607"));
     assert!(list(2).is_none());
     l.clear();
     let mut a = app();
-    assert!(matches!(cmd::run(&mut a, &s, &dev, b"sat del 2", false), Ok(cmd::Done::Said(_))));
+    assert!(matches!(
+        cmd::run(&mut a, &s, &dev, b"sat del 2", false),
+        Ok(cmd::Done::Said(_))
+    ));
     while let Some(j) = s.next_job() {
         assert!(block(s.run(j)));
     }
     assert_eq!(s.sat_places(), 1);
     assert!(!cmd::writes(b"sat") && cmd::writes(b"sat add"));
+}
+
+/// SAT-ADD (local build): UmKA-1 pasted as a TLE gets its known downlink (437.625, receive only); `sat down N MHZ`
+/// adds a receive-only downlink to another (out of band refused, the same one twice said, not added).
+#[test]
+fn sat_paste_known_downlink_and_sat_down() {
+    let s = FlashStore::mount(SimFlash::new(), NoData);
+    s.set_deferred(true);
+    let mut b = app();
+    let mut term = Term::new();
+    let mut out = Out(Vec::new());
+    let mut now = 1000u32;
+    let input = concat!(
+        "\r\r:sat add\r",
+        "UMKA-1\r\n",
+        "1 57172U 23091G   26321.25845180  .00006229  00000-0  27301-3 0  9999\r\n",
+        "2 57172  97.4859  19.3505 0010908 309.6892  50.3381 15.22309176187286\r\n",
+        "SO-50\r\n",
+        "1 27607U 02058C   26304.82911449  .00000904  00000-0  12403-3 0  9994\r\n",
+        "2 27607  64.5527  66.1378 0068979 237.1936 122.2515 14.83296838284727\r\n",
+        "end\r\n",
+    );
+    for &c in input.as_bytes() {
+        while !term.ready() {
+            poll(&mut b, &mut term, &s, &mut out, &mut now);
+        }
+        term.feed(&mut b, c, now, &s, &Default::default(), &Default::default());
+        poll(&mut b, &mut term, &s, &mut out, &mut now);
+    }
+    for _ in 0..20 {
+        poll(&mut b, &mut term, &s, &mut out, &mut now);
+    }
+    let shown = String::from_utf8_lossy(&out.0).to_string();
+    assert!(
+        shown.contains("2 applied"),
+        "{}",
+        &shown[shown.len().saturating_sub(600)..]
+    );
+    let u = s.sat_rec(0).unwrap();
+    assert_eq!((u.id, u.ntp), (57_172, 1));
+    assert_eq!(
+        (u.tps[0].down, u.tps[0].up, u.tps[0].kind),
+        (43_762_500, 0, ferrite_core::sat::Kind::Sstv)
+    );
+    assert_eq!(s.sat_rec(1).unwrap().ntp, 0, "SO-50: none known");
+    let dev = Device::default();
+    let mut a = app();
+    let said = |r: Result<cmd::Done, _>| matches!(r, Ok(cmd::Done::Said(_)));
+    assert!(
+        cmd::run(&mut a, &s, &dev, b"sat down 2 520.000", false).is_err(),
+        "out of band"
+    );
+    assert!(said(cmd::run(
+        &mut a,
+        &s,
+        &dev,
+        b"sat down 2 436.795",
+        false
+    )));
+    while let Some(j) = s.next_job() {
+        assert!(block(s.run(j)));
+    }
+    let so = s.sat_rec(1).unwrap();
+    assert_eq!((so.ntp, so.tps[0].down, so.tps[0].up), (1, 43_679_500, 0));
+    assert!(said(cmd::run(
+        &mut a,
+        &s,
+        &dev,
+        b"sat down 2 436.795",
+        false
+    )));
+    while let Some(j) = s.next_job() {
+        assert!(block(s.run(j)));
+    }
+    assert_eq!(s.sat_rec(1).unwrap().ntp, 1, "not twice");
+    // SAT-SSTV: the same downlink with a kind: changed, not added
+    assert!(said(cmd::run(
+        &mut a,
+        &s,
+        &dev,
+        b"sat down 2 436.795 sstv",
+        false
+    )));
+    while let Some(j) = s.next_job() {
+        assert!(block(s.run(j)));
+    }
+    let so = s.sat_rec(1).unwrap();
+    assert_eq!((so.ntp, so.tps[0].kind), (1, ferrite_core::sat::Kind::Sstv));
+    assert!(cmd::run(&mut a, &s, &dev, b"sat down 2 436.795 frob", false).is_err());
+    assert!(cmd::writes(b"sat down 1 437.625"));
+}
+
+/// SAT-SEED (local build): with nothing held, UMKA-1 is added with its downlink (437.625, receive only) and the
+/// elements of its TLE; then nothing more to do. Pasted before this build (no transponders), it gets the downlink,
+/// its place kept.
+#[test]
+fn seeds_umka() {
+    let run = |s: &FlashStore<SimFlash, NoData>| {
+        for _ in 0..10 {
+            if ferrite_app::sat::seed_sats(s) {
+                return;
+            }
+            while let Some(j) = s.next_job() {
+                assert!(block(s.run(j)));
+            }
+        }
+        panic!("never done");
+    };
+    let s = FlashStore::mount(SimFlash::new(), NoData);
+    s.set_deferred(true);
+    run(&s);
+    let u = s.sat_rec(0).expect("added");
+    assert_eq!(
+        (
+            u.id,
+            u.name(),
+            u.ntp,
+            u.tps[0].down,
+            u.tps[0].up,
+            u.tps[0].kind
+        ),
+        (
+            57_172,
+            &b"UMKA-1"[..],
+            1,
+            43_762_500,
+            0,
+            ferrite_core::sat::Kind::Sstv
+        )
+    );
+    assert_eq!(u.el.epoch / 86_400 * 86_400 + 86_400 > u.el.epoch, true);
+    assert!(ferrite_app::sat::seed_sats(&s), "nothing more");
+    // one held without frequencies (sat add on the earlier build) gets its downlink
+    let mut bare = u;
+    bare.ntp = 0;
+    bare.tps = Default::default();
+    assert!(s.sat_stage(&bare) && s.request(ferrite_app::data::Op::PutSat(0)));
+    while let Some(j) = s.next_job() {
+        assert!(block(s.run(j)));
+    }
+    assert_eq!(s.sat_rec(0).unwrap().ntp, 0);
+    run(&s);
+    assert_eq!((s.sat_places(), s.sat_rec(0).unwrap().ntp), (1, 1));
+    // one from Custom-097b (its downlink a beacon) becomes SSTV
+    let mut old = s.sat_rec(0).unwrap();
+    old.tps[0].kind = ferrite_core::sat::Kind::Beacon;
+    assert!(s.sat_stage(&old) && s.request(ferrite_app::data::Op::PutSat(0)));
+    while let Some(j) = s.next_job() {
+        assert!(block(s.run(j)));
+    }
+    run(&s);
+    assert_eq!(
+        s.sat_rec(0).unwrap().tps[0].kind,
+        ferrite_core::sat::Kind::Sstv
+    );
 }

@@ -20,7 +20,11 @@ impl<'a> Draw<'a> {
             // SAFETY: see above; `Draw` hands it out only through `&mut self`, so never twice at once.
             unsafe { (*p.cast::<F>())(b) }
         }
-        Draw { p: (d as *mut F).cast(), f: call::<F>, _l: core::marker::PhantomData }
+        Draw {
+            p: (d as *mut F).cast(),
+            f: call::<F>,
+            _l: core::marker::PhantomData,
+        }
     }
 
     #[inline(always)]

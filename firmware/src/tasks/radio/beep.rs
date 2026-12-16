@@ -15,7 +15,8 @@ impl Radio {
     /// header under the alert screen's beeps was never decoded, and DTMF digits were missed.
     pub(super) async fn sound_wait(&mut self, us: u64) {
         let end = Instant::now() + embassy_time::Duration::from_micros(us);
-        let slice = embassy_time::Duration::from_millis(ferrite_core::pagerrx::SOUND_READ_MS as u64);
+        let slice =
+            embassy_time::Duration::from_millis(ferrite_core::pagerrx::SOUND_READ_MS as u64);
         loop {
             let now = Instant::now();
             if now >= end {
@@ -39,7 +40,13 @@ impl Radio {
         self.decoders_at = busy.then_some(now);
         self.same_tick(now);
         self.pager_tick(now);
-        let sq = sq.unwrap_or_else(|| [0usize, 1].map(|n| self.tuned[n].is_some_and(|(s, _)| (s as usize) < SLOTS && self.live.slots[s as usize].carrier)));
+        let sq = sq.unwrap_or_else(|| {
+            [0usize, 1].map(|n| {
+                self.tuned[n].is_some_and(|(s, _)| {
+                    (s as usize) < SLOTS && self.live.slots[s as usize].carrier
+                })
+            })
+        });
         self.dtmf_tick(now, &sq);
     }
 
@@ -53,7 +60,8 @@ impl Radio {
     /// again after it. Never while keyed. The task waits through it (at most `tonegen::BEEP_MAX_MS`).
     pub(super) async fn beep(&mut self, hz: u16, ms: u16) {
         let playing = SPEAKER_ON.load(core::sync::atomic::Ordering::Relaxed);
-        if !ferrite_core::audioout::beep_plays(self.dac_taken(), playing, hz, ferrite_app::ALERT_HZ) {
+        if !ferrite_core::audioout::beep_plays(self.dac_taken(), playing, hz, ferrite_app::ALERT_HZ)
+        {
             return;
         }
         // As stock (V0.27, Oct 12, 2026 trace): key beeps come from the MCU's DAC1 (PA4) into the speaker amp, not
@@ -71,7 +79,8 @@ impl Radio {
             }
         }
         // The SI4732 playing: the broadcast heard, or HF mode on the SI4732 (`hf`).
-        let si_playing = playing && self.si.mode().is_some() && self.hf.map_or(self.si_heard, |h| h.si);
+        let si_playing =
+            playing && self.si.mode().is_some() && self.hf.map_or(self.si_heard, |h| h.si);
         if si_playing {
             let _ = self.si.mute(true, &mut BusyDelay);
         }
@@ -80,7 +89,8 @@ impl Radio {
         if !playing {
             speaker(true);
         }
-        self.sound_wait(ms.min(tonegen::BEEP_MAX_MS) as u64 * 1000).await;
+        self.sound_wait(ms.min(tonegen::BEEP_MAX_MS) as u64 * 1000)
+            .await;
         if !playing {
             speaker(false);
         }
@@ -121,7 +131,8 @@ impl Radio {
                     radio_chip::beep_mute(&mut self.chip(n));
                 }
             }
-            si_playing = playing && self.si.mode().is_some() && self.hf.map_or(self.si_heard, |h| h.si);
+            si_playing =
+                playing && self.si.mode().is_some() && self.hf.map_or(self.si_heard, |h| h.si);
             if si_playing {
                 let _ = self.si.mute(true, &mut BusyDelay);
             }
@@ -175,7 +186,12 @@ impl Radio {
     /// under it and come back after. Never while keyed.
     pub(super) async fn chime(&mut self, i: u8, level: u8) {
         let packet = i == tonegen::CHIME_PACKET;
-        let Some(notes) = tonegen::CHIMES.get(i as usize).filter(|n| packet || n[0].1 != 0) else { return };
+        let Some(notes) = tonegen::CHIMES
+            .get(i as usize)
+            .filter(|n| packet || n[0].1 != 0)
+        else {
+            return;
+        };
         if self.dac_taken() {
             return;
         }
@@ -194,11 +210,19 @@ impl Radio {
                 radio_chip::beep_mute(&mut self.chip(n));
             }
         }
-        let si_playing = playing && self.si.mode().is_some() && self.hf.map_or(self.si_heard, |h| h.si);
+        let si_playing =
+            playing && self.si.mode().is_some() && self.hf.map_or(self.si_heard, |h| h.si);
         if si_playing {
             let _ = self.si.mute(true, &mut BusyDelay);
         }
-        crate::hal::tone::start(if packet { 1200 } else { notes[0].0.max(1) as u32 }, level);
+        crate::hal::tone::start(
+            if packet {
+                1200
+            } else {
+                notes[0].0.max(1) as u32
+            },
+            level,
+        );
         self.sound_wait(30_000).await;
         if !playing {
             speaker(true);
@@ -256,7 +280,9 @@ impl Radio {
         let t0 = Instant::from_millis(at as u64);
         let first = tonegen::BOOT_SOUND_AT - 30;
         Timer::at(t0 + embassy_time::Duration::from_millis(first as u64)).await;
-        let Some((mut i, _)) = tonegen::boot_sound_step(since().max(tonegen::BOOT_SOUND_AT)) else { return };
+        let Some((mut i, _)) = tonegen::boot_sound_step(since().max(tonegen::BOOT_SOUND_AT)) else {
+            return;
+        };
         let (hz, level, _) = tonegen::BOOT_SOUND[i];
         crate::hal::tone::start(hz as u32, level);
         self.sound_wait(30_000).await;

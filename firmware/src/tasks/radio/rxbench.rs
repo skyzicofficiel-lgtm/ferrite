@@ -15,7 +15,13 @@ impl Radio {
         if let Some(bits) = set {
             self.rxaf = bits.map(|b| b & 0xF700);
             if self.path.keyed().is_none() {
-                for s in self.tuned.map(|t| t.map(|(s, _)| s)).into_iter().flatten().filter(|&s| (s as usize) < SLOTS) {
+                for s in self
+                    .tuned
+                    .map(|t| t.map(|(s, _)| s))
+                    .into_iter()
+                    .flatten()
+                    .filter(|&s| (s as usize) < SLOTS)
+                {
                     self.retune(s);
                 }
             }
@@ -28,7 +34,13 @@ impl Radio {
         if let Some(v) = set {
             self.rxif = v;
             if self.path.keyed().is_none() {
-                for s in self.tuned.map(|t| t.map(|(s, _)| s)).into_iter().flatten().filter(|&s| (s as usize) < SLOTS) {
+                for s in self
+                    .tuned
+                    .map(|t| t.map(|(s, _)| s))
+                    .into_iter()
+                    .flatten()
+                    .filter(|&s| (s as usize) < SLOTS)
+                {
                     self.retune(s);
                 }
             }
@@ -42,15 +54,29 @@ impl Radio {
             match h {
                 None => self.holds = [(0, 0); ferrite_core::msg::HOLDS],
                 Some((r, v)) => {
-                    let at = self.holds.iter().position(|x| x.0 == r).or_else(|| self.holds.iter().position(|x| x.0 == 0));
+                    let at = self
+                        .holds
+                        .iter()
+                        .position(|x| x.0 == r)
+                        .or_else(|| self.holds.iter().position(|x| x.0 == 0));
                     match at {
                         Some(i) => self.holds[i] = (r, v),
-                        None => return DebugAns::Refused("four registers held already: bk hold off first"),
+                        None => {
+                            return DebugAns::Refused(
+                                "four registers held already: bk hold off first",
+                            )
+                        }
                     }
                 }
             }
             if self.path.keyed().is_none() {
-                for s in self.tuned.map(|t| t.map(|(s, _)| s)).into_iter().flatten().filter(|&s| (s as usize) < SLOTS) {
+                for s in self
+                    .tuned
+                    .map(|t| t.map(|(s, _)| s))
+                    .into_iter()
+                    .flatten()
+                    .filter(|&s| (s as usize) < SLOTS)
+                {
                     self.retune(s);
                 }
             }

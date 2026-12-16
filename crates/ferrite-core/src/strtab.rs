@@ -68,7 +68,10 @@ mod tests {
     #[test]
     fn items_by_number() {
         let l = "\0News\0Sport\0";
-        assert_eq!((nth(l, 0), nth(l, 1), nth(l, 2), nth(l, 3)), (Some(""), Some("News"), Some("Sport"), None));
+        assert_eq!(
+            (nth(l, 0), nth(l, 1), nth(l, 2), nth(l, 3)),
+            (Some(""), Some("News"), Some("Sport"), None)
+        );
         assert_eq!(items(l).count(), 3);
         let l = List("Off\0On\0");
         assert_eq!((l.len(), l.at(1), l.at(2), l.get(2)), (2, "On", "", None));

@@ -96,18 +96,45 @@ pub(crate) const LEDS: &str = concat!(
 /// One key | action line at baseline `b`, or a section heading when the key is empty.
 fn row(lcd: &mut impl Panel, b: i32, (key, action): Row) {
     if key.is_empty() {
-        w::field(lcd, 8, 224, b - 13, b + 4, b, action.as_bytes(), const { &w::st(&UI_12B, BLUE, BG, Align::Left) });
+        w::field(
+            lcd,
+            8,
+            224,
+            b - 13,
+            b + 4,
+            b,
+            action.as_bytes(),
+            const { &w::st(&UI_12B, BLUE, BG, Align::Left) },
+        );
         return;
     }
     w::key_label(lcd, 8, b, key, "", BG, true);
-    w::field(lcd, ACTION_X, ACTION_W, b - 13, b + 4, b, action.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
+    w::field(
+        lcd,
+        ACTION_X,
+        ACTION_W,
+        b - 13,
+        b + 4,
+        b,
+        action.as_bytes(),
+        const { &w::st(&UI_12, SUB, BG, Align::Left) },
+    );
 }
 
 /// A page of rows from the top of the content area, `h` px apart, with an optional heading line.
 fn rows(lcd: &mut impl Panel, head: &[u8], rows: impl Iterator<Item = Row>, h: i32) {
     let mut b = 37;
     if !head.is_empty() {
-        w::field(lcd, 8, 224, 22, 40, 36, head, const { &w::st(&UI_12B, TEXT, BG, Align::Left) });
+        w::field(
+            lcd,
+            8,
+            224,
+            22,
+            40,
+            36,
+            head,
+            const { &w::st(&UI_12B, TEXT, BG, Align::Left) },
+        );
         lcd.fill(0, 41, 240, 1, LINE);
         b = 58;
     }
@@ -144,8 +171,26 @@ fn manual(lcd: &mut impl Panel) {
     let y = 30;
     w::manual_qr(lcd, (240 - side) / 2, y, SCALE);
     let t = y + side + 8;
-    w::field(lcd, 8, 224, t, t + 17, t + 13, "The full manual".as_bytes(), const { &w::st(&UI_12B, TEXT, BG, Align::Center) });
-    w::field(lcd, 8, 224, t + 18, t + 35, t + 31, MANUAL_URL.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Center) });
+    w::field(
+        lcd,
+        8,
+        224,
+        t,
+        t + 17,
+        t + 13,
+        "The full manual".as_bytes(),
+        const { &w::st(&UI_12B, TEXT, BG, Align::Center) },
+    );
+    w::field(
+        lcd,
+        8,
+        224,
+        t + 18,
+        t + 35,
+        t + 31,
+        MANUAL_URL.as_bytes(),
+        const { &w::st(&UI_12, SUB, BG, Align::Center) },
+    );
 }
 
 /// Which help page, drawn once per visit (the page is static).
@@ -181,11 +226,19 @@ pub(crate) fn render(app: &mut App, lcd: &mut impl Panel, h: Help) {
                 }
             }
             for (d, r) in all[1 + HOLD_N..].iter_mut().enumerate() {
-                *r = (DIGITS.get(d..d + 1).unwrap_or(""), super::shortcut::SHORTCUTS[d]);
+                *r = (
+                    DIGITS.get(d..d + 1).unwrap_or(""),
+                    super::shortcut::SHORTCUTS[d],
+                );
             }
             rows(lcd, b"", all.iter().copied(), HOLD_ROW_H)
         }
-        Help::MenuNos => rows(lcd, "MENU, then the number".as_bytes(), rows_of(MENU_NOS), ROW_H),
+        Help::MenuNos => rows(
+            lcd,
+            "MENU, then the number".as_bytes(),
+            rows_of(MENU_NOS),
+            ROW_H,
+        ),
         Help::Leds => rows(lcd, b"", rows_of(LEDS), ROW_H),
     }
 }

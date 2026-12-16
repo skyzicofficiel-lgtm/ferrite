@@ -16,14 +16,24 @@ use std::collections::VecDeque;
 
 /// How long the Radio task waits in `dac_notes` for sound `i`: 30 ms, the steps (Packet: its burst), 30 ms.
 fn chime_ms(i: u8) -> u32 {
-    let notes: u32 = CHIMES[i as usize].iter().take_while(|n| n.1 != 0).map(|n| n.1 as u32).sum();
-    let packet = if i == CHIME_PACKET { PACKET.iter().map(|p| p.1 as u32).sum::<u32>() * PACKET_REPEAT as u32 } else { 0 };
+    let notes: u32 = CHIMES[i as usize]
+        .iter()
+        .take_while(|n| n.1 != 0)
+        .map(|n| n.1 as u32)
+        .sum();
+    let packet = if i == CHIME_PACKET {
+        PACKET.iter().map(|p| p.1 as u32).sum::<u32>() * PACKET_REPEAT as u32
+    } else {
+        0
+    };
     30 + packet + notes + 30
 }
 
 fn page_cws(address: u32, text: &[u8]) -> Vec<u32> {
     let mut w = Vec::new();
-    upocsag::encode::encode(address, 0, upocsag::encode::Content::Alpha(text), |x| w.push(x));
+    upocsag::encode::encode(address, 0, upocsag::encode::Content::Alpha(text), |x| {
+        w.push(x)
+    });
     w
 }
 
@@ -78,14 +88,31 @@ fn receive(cws: &[u32], baud: u32, sound_ms: u32, gap_ms: u32) -> Vec<Page> {
 }
 
 fn texts(p: &[Page]) -> Vec<(u32, String)> {
-    p.iter().filter(|p| p.len > 0).map(|p| (p.capcode, String::from_utf8_lossy(&p.text[..p.len as usize]).into_owned())).collect()
+    p.iter()
+        .filter(|p| p.len > 0)
+        .map(|p| {
+            (
+                p.capcode,
+                String::from_utf8_lossy(&p.text[..p.len as usize]).into_owned(),
+            )
+        })
+        .collect()
 }
 
 fn two_pages() -> (Vec<u32>, Vec<(u32, String)>) {
-    let (a, b) = (b"CALL THE OFFICE".as_slice(), b"SECOND PAGE IN THE SAME TRANSMISSION, WHOLE".as_slice());
+    let (a, b) = (
+        b"CALL THE OFFICE".as_slice(),
+        b"SECOND PAGE IN THE SAME TRANSMISSION, WHOLE".as_slice(),
+    );
     let mut cws = page_cws(1_000_000, a);
     cws.extend(page_cws(1_000_008, b));
-    (cws, vec![(1_000_000, String::from_utf8_lossy(a).into_owned()), (1_000_008, String::from_utf8_lossy(b).into_owned())])
+    (
+        cws,
+        vec![
+            (1_000_000, String::from_utf8_lossy(a).into_owned()),
+            (1_000_008, String::from_utf8_lossy(b).into_owned()),
+        ],
+    )
 }
 
 /// DEC-7.2: two pages in one transmission, the second right behind the first (a busy network's batches): with any
@@ -94,10 +121,18 @@ fn two_pages() -> (Vec<u32>, Vec<(u32, String)>) {
 fn dec_7_2_a_message_sound_loses_none_of_the_next_page() {
     let (cws, want) = two_pages();
     for baud in [512, 1200, 2400] {
-        assert_eq!(texts(&receive(&cws, baud, 0, 10)), want, "{baud} Bd: the model reads both pages with no sound");
+        assert_eq!(
+            texts(&receive(&cws, baud, 0, 10)),
+            want,
+            "{baud} Bd: the model reads both pages with no sound"
+        );
         for i in 1..CHIMES.len() as u8 {
             let ms = chime_ms(i);
-            assert_eq!(texts(&receive(&cws, baud, ms, SOUND_READ_MS)), want, "{baud} Bd, sound {i} ({ms} ms), read every {SOUND_READ_MS} ms");
+            assert_eq!(
+                texts(&receive(&cws, baud, ms, SOUND_READ_MS)),
+                want,
+                "{baud} Bd, sound {i} ({ms} ms), read every {SOUND_READ_MS} ms"
+            );
         }
     }
 }
@@ -109,12 +144,19 @@ fn dec_7_2_waiting_through_the_sound_cut_the_next_page() {
     let (cws, want) = two_pages();
     let ms = chime_ms(CHIME_DEFAULT);
     assert_eq!(CHIME_DEFAULT, CHIME_PACKET);
-    assert_ne!(texts(&receive(&cws, 1200, ms, ms + 10)), want, "the old wait ({ms} ms, no reads) should lose words");
+    assert_ne!(
+        texts(&receive(&cws, 1200, ms, ms + 10)),
+        want,
+        "the old wait ({ms} ms, no reads) should lose words"
+    );
 }
 
 /// The bound: `SOUND_READ_MS` stays inside the FIFO's margin (7 words of 8, one kept in hand) at the fastest speed.
 #[test]
 fn dec_7_2_sound_reads_are_inside_the_fifo_margin() {
     let margin_2400 = 7 * 16_000 / 2400;
-    assert!(SOUND_READ_MS < margin_2400, "{SOUND_READ_MS} ms against {margin_2400} ms at 2400 baud");
+    assert!(
+        SOUND_READ_MS < margin_2400,
+        "{SOUND_READ_MS} ms against {margin_2400} ms at 2400 baud"
+    );
 }

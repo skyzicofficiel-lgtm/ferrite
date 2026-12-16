@@ -73,8 +73,16 @@ impl Tree {
     /// CRM_CFG's PLL fields (RM 4.3.2): PLLRC (16) from HEXT, PLLMULT (18-21 and 29-30), PLLRANGE (31) above 72 MHz.
     /// The multiplier code: x2..x15 are 0..13, x17..x64 are 16..63.
     pub const fn pll_cfg(self) -> u32 {
-        let code = if self.mult <= 15 { self.mult - 2 } else { self.mult - 1 };
-        let range = if self.sysclk() > 72_000_000 { 1 << 31 } else { 0 };
+        let code = if self.mult <= 15 {
+            self.mult - 2
+        } else {
+            self.mult - 1
+        };
+        let range = if self.sysclk() > 72_000_000 {
+            1 << 31
+        } else {
+            0
+        };
         range | 1 << 16 | (code & 0xF) << 18 | (code >> 4) << 29
     }
 
@@ -235,7 +243,11 @@ pub const fn tick_count_safe(cnt: u16) -> bool {
 /// `settle_ms` after the mode comes on, and `boost_ms` after the last key or knob while the screen is lit (a dark
 /// screen drops at once). `on_for` and `since_input` are milliseconds.
 pub fn lpm_low_in(on_for: u32, since_input: u32, dark: bool, settle_ms: u32, boost_ms: u32) -> u32 {
-    let boost = if dark { 0 } else { boost_ms.saturating_sub(since_input) };
+    let boost = if dark {
+        0
+    } else {
+        boost_ms.saturating_sub(since_input)
+    };
     settle_ms.saturating_sub(on_for).max(boost)
 }
 
@@ -264,7 +276,9 @@ pub mod why {
     /// all of it without a turn for the watchdog), held [`super::SLOW_HOLD_MS`] ([`super::slow_holds`]).
     pub const SLOW: u16 = 1 << 9;
     /// Their names, bit 0 first (the cable log and the readback's `why`).
-    pub const NAMES: [&str; 10] = ["input", "decode", "scan", "mode", "tx", "alert", "link", "audio", "predict", "slow"];
+    pub const NAMES: [&str; 10] = [
+        "input", "decode", "scan", "mode", "tx", "alert", "link", "audio", "predict", "slow",
+    ];
 }
 
 /// PWR-26.1: a key or the knob keeps the build's speed this long (as Low Power Mode's boost, PWR-24.10).
@@ -284,7 +298,14 @@ pub fn governor(reasons: u16, last_high_ms: u32, now: u32) -> bool {
 /// Audio running (`audio_busy`) never switches (PWR-26.4); Fixed (0 9 9 3) is the build's speed always (PWR-26.5);
 /// in Low Power Mode its own timing decides (`lpm_wait`, [`lpm_low_in`]: PWR-24.9, PWR-24.10); otherwise the
 /// governor.
-pub fn clock_target(fixed: bool, lpm_wait: Option<u32>, reasons: u16, last_high_ms: u32, now: u32, audio_busy: bool) -> Option<bool> {
+pub fn clock_target(
+    fixed: bool,
+    lpm_wait: Option<u32>,
+    reasons: u16,
+    last_high_ms: u32,
+    now: u32,
+    audio_busy: bool,
+) -> Option<bool> {
     if audio_busy {
         return None;
     }
@@ -343,7 +364,11 @@ pub fn flush_cycles(sysclk: u32, baud: u32, queued: u32) -> u32 {
 /// counter): false when it never came. `done` is asked once more at the end, so a flag set just as time ran out
 /// counts. One copy for every caller (`dyn`): the firmware's UART flushes (`hal::uart::flush`).
 #[inline(never)]
-pub fn wait_cycles(now: &mut dyn FnMut() -> u32, budget: u32, done: &mut dyn FnMut() -> bool) -> bool {
+pub fn wait_cycles(
+    now: &mut dyn FnMut() -> u32,
+    budget: u32,
+    done: &mut dyn FnMut() -> bool,
+) -> bool {
     let t0 = now();
     loop {
         if done() {
@@ -361,10 +386,22 @@ mod tests {
     /// PWR-24.10: a key or the knob holds full speed for the boost; the dark screen or the boost's end gives 24 MHz.
     #[test]
     fn lpm_boost_after_input() {
-        assert_eq!(lpm_low_in(500, 10_000, false, 1000, 3000), 500, "the mode settling first");
-        assert_eq!(lpm_low_in(5000, 1000, false, 1000, 3000), 2000, "a key a second ago: two seconds more");
+        assert_eq!(
+            lpm_low_in(500, 10_000, false, 1000, 3000),
+            500,
+            "the mode settling first"
+        );
+        assert_eq!(
+            lpm_low_in(5000, 1000, false, 1000, 3000),
+            2000,
+            "a key a second ago: two seconds more"
+        );
         assert_eq!(lpm_low_in(5000, 1000, true, 1000, 3000), 0, "dark: at once");
-        assert_eq!(lpm_low_in(5000, 3000, false, 1000, 3000), 0, "the boost over");
+        assert_eq!(
+            lpm_low_in(5000, 3000, false, 1000, 3000),
+            0,
+            "the boost over"
+        );
     }
 
     /// PWR-26.3: no reason for a second gives 24 MHz; any reason, or one cleared under a second ago, keeps 120.
@@ -373,8 +410,14 @@ mod tests {
         assert!(!governor(why::SCAN, 0, 10_000), "a reason now");
         assert!(!governor(0, 10_000, 10_500), "cleared half a second ago");
         assert!(governor(0, 10_000, 11_000), "cleared a second ago");
-        assert!(governor(0, u32::MAX - 100, 1_000), "across the ms counter's wrap");
-        assert!(!governor(0, u32::MAX - 100, 500), "across the wrap, under a second");
+        assert!(
+            governor(0, u32::MAX - 100, 1_000),
+            "across the ms counter's wrap"
+        );
+        assert!(
+            !governor(0, u32::MAX - 100, 500),
+            "across the wrap, under a second"
+        );
     }
 
     /// PWR-26.1: a key or the knob holds the speed for 3 s while the screen is lit; dark ends it.
@@ -391,15 +434,47 @@ mod tests {
     /// PWR-24.9, PWR-26: Low Power Mode keeps its own timing; otherwise the governor.
     #[test]
     fn clock_target_order() {
-        assert_eq!(clock_target(false, None, 0, 0, 5_000, true), None, "audio: stay");
-        assert_eq!(clock_target(true, Some(0), 0, 0, 5_000, true), None, "audio, even Fixed");
-        assert_eq!(clock_target(true, Some(0), 0, 0, 5_000, false), Some(false), "Fixed: the build's, in the mode too");
+        assert_eq!(
+            clock_target(false, None, 0, 0, 5_000, true),
+            None,
+            "audio: stay"
+        );
+        assert_eq!(
+            clock_target(true, Some(0), 0, 0, 5_000, true),
+            None,
+            "audio, even Fixed"
+        );
+        assert_eq!(
+            clock_target(true, Some(0), 0, 0, 5_000, false),
+            Some(false),
+            "Fixed: the build's, in the mode too"
+        );
         assert_eq!(clock_target(true, None, 0, 0, 5_000, false), Some(false));
-        assert_eq!(clock_target(false, Some(0), why::LINK, 5_000, 5_000, false), Some(true), "the mode decides alone");
-        assert_eq!(clock_target(false, Some(200), 0, 0, 5_000, false), Some(false), "the mode settling or boosting");
-        assert_eq!(clock_target(false, None, 0, 0, 5_000, false), Some(true), "rest: 24 MHz");
-        assert_eq!(clock_target(false, None, why::DECODE, 5_000, 5_000, false), Some(false), "a reason: the build's");
-        assert_eq!(clock_target(false, None, 0, 4_500, 5_000, false), Some(false), "the hold");
+        assert_eq!(
+            clock_target(false, Some(0), why::LINK, 5_000, 5_000, false),
+            Some(true),
+            "the mode decides alone"
+        );
+        assert_eq!(
+            clock_target(false, Some(200), 0, 0, 5_000, false),
+            Some(false),
+            "the mode settling or boosting"
+        );
+        assert_eq!(
+            clock_target(false, None, 0, 0, 5_000, false),
+            Some(true),
+            "rest: 24 MHz"
+        );
+        assert_eq!(
+            clock_target(false, None, why::DECODE, 5_000, 5_000, false),
+            Some(false),
+            "a reason: the build's"
+        );
+        assert_eq!(
+            clock_target(false, None, 0, 4_500, 5_000, false),
+            Some(false),
+            "the hold"
+        );
     }
     use super::*;
 
@@ -407,11 +482,24 @@ mod tests {
     #[test]
     fn top_clock_only_for_prediction() {
         assert!(top_wanted(false, None, why::PREDICT | why::INPUT, false));
-        assert!(!top_wanted(false, None, why::INPUT, false), "a key alone: the build's speed");
+        assert!(
+            !top_wanted(false, None, why::INPUT, false),
+            "a key alone: the build's speed"
+        );
         assert!(!top_wanted(true, None, why::PREDICT, false), "Fixed");
-        assert!(!top_wanted(false, Some(0), why::PREDICT, false), "Low Power Mode");
-        assert!(!top_wanted(false, None, why::PREDICT, true), "audio running");
-        assert!(Tree::new(30).valid() && Tree::new(30).mhz() == 240 && Tree::new(30).apb_hz() == Tree::new(15).apb_hz());
+        assert!(
+            !top_wanted(false, Some(0), why::PREDICT, false),
+            "Low Power Mode"
+        );
+        assert!(
+            !top_wanted(false, None, why::PREDICT, true),
+            "audio running"
+        );
+        assert!(
+            Tree::new(30).valid()
+                && Tree::new(30).mhz() == 240
+                && Tree::new(30).apb_hz() == Tree::new(15).apb_hz()
+        );
     }
 
     const NORMAL: Tree = Tree::new(15);
@@ -516,7 +604,11 @@ mod tests {
         let (mut ticks, mut true_ps) = (0u64, 0u64);
         for i in 0..100u32 {
             let (a, b, c) = (1_000 + i * 37, 2_000 + i * 11, 500 + i * 3);
-            let (f0, f1) = if i % 2 == 0 { (120_000_000, 24_000_000) } else { (24_000_000, 120_000_000) };
+            let (f0, f1) = if i % 2 == 0 {
+                (120_000_000, 24_000_000)
+            } else {
+                (24_000_000, 120_000_000)
+            };
             ticks += e.ticks(a, f0, b, c, f1) as u64;
             true_ps += a as u64 * 1_000_000_000_000 / f0 as u64
                 + b as u64 * 1_000_000_000_000 / HEXT_HZ as u64
@@ -545,16 +637,30 @@ mod tests {
     #[test]
     fn tree_fields() {
         let x2 = Tree::new(2);
-        assert_eq!((x2.mhz(), x2.apb_hz(), x2.adc_div_code(), x2.adc_hz()), (16, 16_000_000, 0, 8_000_000));
+        assert_eq!(
+            (x2.mhz(), x2.apb_hz(), x2.adc_div_code(), x2.adc_hz()),
+            (16, 16_000_000, 0, 8_000_000)
+        );
         assert_eq!(x2.pll_cfg(), 1 << 16, "x2 is code 0, no range bit");
         let low = LOW;
-        assert_eq!((low.mhz(), low.adc_div_code(), low.adc_hz()), (24, 0b10, 4_000_000));
+        assert_eq!(
+            (low.mhz(), low.adc_div_code(), low.adc_hz()),
+            (24, 0b10, 4_000_000)
+        );
         assert_eq!(low.pll_cfg(), 1 << 16 | 1 << 18);
         let full = Tree::new(15);
-        assert_eq!(full.pll_cfg(), 1 << 31 | 1 << 16 | 13 << 18, "x15 is code 13");
+        assert_eq!(
+            full.pll_cfg(),
+            1 << 31 | 1 << 16 | 13 << 18,
+            "x15 is code 13"
+        );
         let top = Tree::new(30);
         assert_eq!(top.mhz(), 240);
-        assert_eq!(top.pll_cfg(), 1 << 31 | 1 << 16 | (29 & 0xF) << 18 | 1 << 29, "x30 is code 29");
+        assert_eq!(
+            top.pll_cfg(),
+            1 << 31 | 1 << 16 | (29 & 0xF) << 18 | 1 << 29,
+            "x30 is code 29"
+        );
     }
 
     /// SAFE-8.5 (#559): a flag that never sets ends the wait within its budget, false; one that sets ends it true.
@@ -562,18 +668,45 @@ mod tests {
     fn bounded_wait_gives_up() {
         let mut t = 0u32;
         let mut polls = 0u32;
-        let ok = wait_cycles(&mut || { t = t.wrapping_add(7); t }, 1000, &mut || { polls += 1; false });
+        let ok = wait_cycles(
+            &mut || {
+                t = t.wrapping_add(7);
+                t
+            },
+            1000,
+            &mut || {
+                polls += 1;
+                false
+            },
+        );
         assert!(!ok, "a flag that never sets");
         assert!(t <= 1000 + 14, "gave up within its budget (+ a poll): {t}");
         assert!(polls > 100, "polled meanwhile: {polls}");
         // across the counter's wrap
         let mut t = u32::MAX - 50;
-        assert!(!wait_cycles(&mut || { t = t.wrapping_add(10); t }, 500, &mut || false));
+        assert!(!wait_cycles(
+            &mut || {
+                t = t.wrapping_add(10);
+                t
+            },
+            500,
+            &mut || false
+        ));
         assert!(t < 500, "stopped after the wrap: {t}");
         // the flag coming on the fifth poll
         let mut n = 0;
         let mut t = 0u32;
-        assert!(wait_cycles(&mut || { t += 1; t }, 1_000_000, &mut || { n += 1; n == 5 }));
+        assert!(wait_cycles(
+            &mut || {
+                t += 1;
+                t
+            },
+            1_000_000,
+            &mut || {
+                n += 1;
+                n == 5
+            }
+        ));
         assert!(t < 10);
     }
 
@@ -583,11 +716,23 @@ mod tests {
     fn flush_budget() {
         // 115200 at 120 MHz: 3 bytes of 12 bits = 36 bits, 312.5 us = 37_500 cycles
         assert_eq!(flush_cycles(120_000_000, 115_200, 0), 37_500);
-        assert_eq!(flush_cycles(24_000_000, 115_200, 0), 7_500, "a fifth at 24 MHz");
+        assert_eq!(
+            flush_cycles(24_000_000, 115_200, 0),
+            7_500,
+            "a fifth at 24 MHz"
+        );
         assert_eq!(flush_cycles(24_000_000, 921_600, 0), 937);
         assert_eq!(flush_cycles(120_000_000, 115_200, 7), 125_000, "ten bytes");
-        assert_eq!(flush_cycles(120_000_000, 0, 0), flush_cycles(120_000_000, 1200, 0), "never started: 1200");
-        assert_eq!(flush_cycles(120_000_000, 9600, u32::MAX), 120_000 * FLUSH_MAX_MS, "capped");
+        assert_eq!(
+            flush_cycles(120_000_000, 0, 0),
+            flush_cycles(120_000_000, 1200, 0),
+            "never started: 1200"
+        );
+        assert_eq!(
+            flush_cycles(120_000_000, 9600, u32::MAX),
+            120_000 * FLUSH_MAX_MS,
+            "capped"
+        );
         assert!(flush_cycles(240_000_000, 1200, 1000) as u64 <= 240_000_000 / 4);
     }
 
@@ -595,19 +740,58 @@ mod tests {
     /// governor's usual second; a slow one at the build's speed, or a quick one at 24 MHz, doesn't.
     #[test]
     fn governor_raises_after_slow_draw() {
-        assert!(slow_draw(true, 501) && slow_draw(true, 900), "slow at 24 MHz");
-        assert!(!slow_draw(true, 500) && !slow_draw(true, 30), "quick enough");
+        assert!(
+            slow_draw(true, 501) && slow_draw(true, 900),
+            "slow at 24 MHz"
+        );
+        assert!(
+            !slow_draw(true, 500) && !slow_draw(true, 30),
+            "quick enough"
+        );
         assert!(!slow_draw(false, 2000), "already at the build's speed");
         // the UI task: a slow draw at `t`, then each pass's reasons
         let t = 100_000u32;
-        let why_at = |now: u32| if slow_holds(now.wrapping_sub(t)) { why::SLOW } else { 0 };
-        assert_eq!(clock_target(false, None, why_at(t + 10), t + 10, t + 10, false), Some(false), "raised at once");
-        assert_eq!(clock_target(false, None, why_at(t + 4_999), t + 4_999, t + 4_999, false), Some(false), "held");
+        let why_at = |now: u32| {
+            if slow_holds(now.wrapping_sub(t)) {
+                why::SLOW
+            } else {
+                0
+            }
+        };
+        assert_eq!(
+            clock_target(false, None, why_at(t + 10), t + 10, t + 10, false),
+            Some(false),
+            "raised at once"
+        );
+        assert_eq!(
+            clock_target(false, None, why_at(t + 4_999), t + 4_999, t + 4_999, false),
+            Some(false),
+            "held"
+        );
         assert_eq!(why_at(t + 5_000), 0, "the hold over");
-        assert_eq!(clock_target(false, None, why_at(t + 5_500), t + 4_999, t + 5_500, false), Some(false), "PWR-26.3's second");
-        assert_eq!(clock_target(false, None, why_at(t + 6_000), t + 4_999, t + 6_000, false), Some(true), "then 24 MHz");
-        assert_eq!(clock_target(false, None, why::SLOW, 0, 5_000, true), None, "audio running: never (PWR-26.4)");
-        assert_eq!(clock_target(false, Some(100), why::SLOW, 0, 5_000, false), Some(false), "Low Power Mode decides by its own timing");
-        assert_eq!(clock_target(false, Some(0), why::SLOW, 5_000, 5_000, false), Some(true));
+        assert_eq!(
+            clock_target(false, None, why_at(t + 5_500), t + 4_999, t + 5_500, false),
+            Some(false),
+            "PWR-26.3's second"
+        );
+        assert_eq!(
+            clock_target(false, None, why_at(t + 6_000), t + 4_999, t + 6_000, false),
+            Some(true),
+            "then 24 MHz"
+        );
+        assert_eq!(
+            clock_target(false, None, why::SLOW, 0, 5_000, true),
+            None,
+            "audio running: never (PWR-26.4)"
+        );
+        assert_eq!(
+            clock_target(false, Some(100), why::SLOW, 0, 5_000, false),
+            Some(false),
+            "Low Power Mode decides by its own timing"
+        );
+        assert_eq!(
+            clock_target(false, Some(0), why::SLOW, 5_000, 5_000, false),
+            Some(true)
+        );
     }
 }

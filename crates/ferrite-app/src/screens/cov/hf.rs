@@ -8,7 +8,13 @@ use ferrite_core::msg::ModeLive;
 
 fn hf_live(t: &mut T, loading: u8) {
     let f = t.app.set.hf.freq;
-    t.live.mode = ModeLive::Hf { freq: f, rssi: -80, snr: 12, si4732: true, loading };
+    t.live.mode = ModeLive::Hf {
+        freq: f,
+        rssi: -80,
+        snr: 12,
+        si4732: true,
+        loading,
+    };
 }
 
 /// The Radio task's patch load after a sideband from AM (HF-19): its progress, then in.
@@ -87,7 +93,7 @@ fn sideband_entry_loads_from_the_first_frame() {
     t.reads("hf loading=0");
     t.wait(3_000);
     t.reads("hf freq="); // never reported: the tuned screen after the wait
-    // entering in AM: no load
+                         // entering in AM: no load
     t.hold(Key::Exit);
     t.live.mode = ModeLive::Off;
     t.app.set.hf.mode = hf::AM;
@@ -114,7 +120,11 @@ fn sideband_entry_reads_loading_before_any_tick() {
         t.app.key_up(Key::Digit(3), t.t + 50, &t.s);
         let u = t.ui();
         assert!(u.contains("screen Hf"), "{u}");
-        let want = if stale < 100 { "hf loading=40" } else { "hf loading=0" };
+        let want = if stale < 100 {
+            "hf loading=40"
+        } else {
+            "hf loading=0"
+        };
         assert!(u.contains(want), "stale {stale}, before any tick: {u}");
         t.wait(500);
         t.reads(want);
@@ -190,7 +200,14 @@ fn typing_a_frequency() {
 fn options_page() {
     let mut t = open(255);
     t.hold(Key::Menu);
-    assert!(matches!(t.screen(), Screen::Hf(Hf { menu: true, row: 0, .. })));
+    assert!(matches!(
+        t.screen(),
+        Screen::Hf(Hf {
+            menu: true,
+            row: 0,
+            ..
+        })
+    ));
     t.shows("Full menu");
     t.reads("hints \"Knob\" \"Change\" \"0\" \"Full menu\" \"BACK\" \"Back\"");
     let h0 = t.app.set.hf;
@@ -202,7 +219,10 @@ fn options_page() {
     t.shows("4 kHz");
     t.tap(Key::Digit(3));
     t.knob(1);
-    assert_eq!(t.app.set.hf.agc, (h0.agc + 1) % (crate::settings::AGC_MAX + 1));
+    assert_eq!(
+        t.app.set.hf.agc,
+        (h0.agc + 1) % (crate::settings::AGC_MAX + 1)
+    );
     t.tap(Key::Up);
     t.tap(Key::Up);
     t.tap(Key::Up); // wraps to the recent list
@@ -210,7 +230,10 @@ fn options_page() {
     t.tap(Key::Right); // nothing to turn
     t.app.set.hf.recent[0] = 707_400 | 3 << 28;
     t.tap(Key::Hash);
-    assert!(matches!(t.screen(), Screen::Confirm(_)), "HF-28.1: asked first");
+    assert!(
+        matches!(t.screen(), Screen::Confirm(_)),
+        "HF-28.1: asked first"
+    );
     t.tap(Key::Menu);
     assert_eq!(t.toast(), "Recent list / cleared");
     assert!(hf::recent(&t.app.set.hf).next().is_none());
@@ -312,9 +335,16 @@ fn relay_guard_says_why() {
     t.live.relay_held = t.live.relay_held.wrapping_add(1);
     t.wait(100);
     assert_eq!(t.toast(), "Relay / wait a moment, then retune");
-    assert!(!t.cmds().iter().any(|c| matches!(c, RadioCmd::Hf { .. })), "no retune of its own");
+    assert!(
+        !t.cmds().iter().any(|c| matches!(c, RadioCmd::Hf { .. })),
+        "no retune of its own"
+    );
     t.wait(4000);
-    assert_ne!(t.toast(), "Relay / wait a moment, then retune", "shown once");
+    assert_ne!(
+        t.toast(),
+        "Relay / wait a moment, then retune",
+        "shown once"
+    );
 }
 
 /// HF-3, HF-19: every entry on a sideband shows the load from the first readback, before any tick or draw: enter
@@ -333,7 +363,10 @@ fn sideband_reentry_reads_loading_before_any_tick() {
         t.app.key_down(Key::Digit(3), t.t, &t.s);
         t.app.key_up(Key::Digit(3), t.t + 50, &t.s);
         let u = t.ui();
-        assert!(u.contains("hf loading=0"), "entry {round}, before any tick: {u}");
+        assert!(
+            u.contains("hf loading=0"),
+            "entry {round}, before any tick: {u}"
+        );
         patch_in(&mut t);
         t.wait(500);
         t.reads("hf freq=7.10000");

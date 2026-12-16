@@ -53,7 +53,8 @@ pub const MAX_ROWS: u8 = 64;
 /// What a user build's cable says to a typed Enter (no terminal since Dec 10, 2026). It starts with "Ferrite terminal",
 /// the mark `tools/btf.py` (FERRITE_MARK) and Console tell a Ferrite image by: keep it (the line build has it in its
 /// goodbye, and `tools/mkbtf.sh` checks every image for it).
-pub const GONE: &[u8] = b"Ferrite terminal: not in this build. Use Ferrite Console: console.ferritefw.dev\r\n";
+pub const GONE: &[u8] =
+    b"Ferrite terminal: not in this build. Use Ferrite Console: console.ferritefw.dev\r\n";
 
 // ---- Helpers ----
 
@@ -76,7 +77,11 @@ use crate::screens::Screen;
 /// The channel open in one of the radio's editors (TERM-17): the active slot's channel while its channel
 /// editor, or an editor opened from it, is on the radio's screen.
 pub(crate) fn radio_channel(app: &App) -> Option<u16> {
-    let from_editor = app.back.iter().flatten().any(|s| matches!(s, Screen::ChEdit(_)));
+    let from_editor = app
+        .back
+        .iter()
+        .flatten()
+        .any(|s| matches!(s, Screen::ChEdit(_)));
     let open = match app.screen {
         Screen::ChEdit(_) => true,
         Screen::Value(_) | Screen::Tones(_) | Screen::Text(_) | Screen::Entry(_) => from_editor,
@@ -111,8 +116,8 @@ pub(crate) fn digits(mut n: u32, d: &mut [u8; 10]) -> &[u8] {
 
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod tests_line;
 /// The command line and the keystrokes fuzzed (ferrite-fuzzkit).
 #[cfg(test)]
 mod tests_fuzz;
+#[cfg(test)]
+mod tests_line;

@@ -144,7 +144,10 @@ pub fn coded(table: &'static str, code: &[u8]) -> Option<&'static str> {
     let b = table.as_bytes();
     let mut i = 0;
     while i + 4 <= b.len() {
-        let end = b[i..].iter().position(|&c| c == b'\n').map_or(b.len(), |p| i + p);
+        let end = b[i..]
+            .iter()
+            .position(|&c| c == b'\n')
+            .map_or(b.len(), |p| i + p);
         if b[i..i + 3] == *code {
             return table.get(i + 4..end);
         }
@@ -183,12 +186,21 @@ mod tests {
         assert_eq!(&h.sender, b"KCLE/NWS");
         assert_eq!(event_name(&h.event), Some("Tornado warning"));
         assert!(!is_test(&h.event));
-        assert!(is_test(&parse(b"WXR-RWT-000000+0015-0011200-EC/GC/CA").unwrap().event));
+        assert!(is_test(
+            &parse(b"WXR-RWT-000000+0015-0011200-EC/GC/CA")
+                .unwrap()
+                .event
+        ));
     }
 
     #[test]
     fn refuses_what_isnt_one() {
-        for bad in [&b"ZCZC-WXR-TOR+0030-1591829-KCLE/NWS-"[..], b"NNNN", b"ZCZC-WXR-TOR-03917+0030-1591829-X-", b"ZCZC-WXR-TOR-039173+0030-1592599-X-"] {
+        for bad in [
+            &b"ZCZC-WXR-TOR+0030-1591829-KCLE/NWS-"[..],
+            b"NNNN",
+            b"ZCZC-WXR-TOR-03917+0030-1591829-X-",
+            b"ZCZC-WXR-TOR-039173+0030-1592599-X-",
+        ] {
             assert_eq!(parse(bad), None, "{:?}", core::str::from_utf8(bad));
         }
     }
@@ -216,7 +228,10 @@ mod tests {
     /// A location code of more digits than a u32 holds is refused (it overflowed: found by fuzzing).
     #[test]
     fn refuses_a_long_run_of_digits() {
-        assert_eq!(parse(b"ZCZC-CIV-CEM-0240310024033-024511-024005+0100-3651430-WBAL/TV -"), None);
+        assert_eq!(
+            parse(b"ZCZC-CIV-CEM-0240310024033-024511-024005+0100-3651430-WBAL/TV -"),
+            None
+        );
         assert_eq!(parse(b"WXR-TOR-99999999999999999999+0030-1591829-X"), None);
         assert_eq!(digits(b"4294967295"), Some(u32::MAX));
         assert_eq!(digits(b"4294967296"), None);
@@ -225,7 +240,10 @@ mod tests {
     /// WX-5: six areas, all kept (ferrite#564); a sender longer than 8 is cut; no trailing dash is fine.
     #[test]
     fn many_areas_and_a_long_sender() {
-        let h = parse(b"ZCZC-CIV-CEM-000001-000002-000003-000004-000005-000006+0100-0010000-LONGSENDER9").unwrap();
+        let h = parse(
+            b"ZCZC-CIV-CEM-000001-000002-000003-000004-000005-000006+0100-0010000-LONGSENDER9",
+        )
+        .unwrap();
         assert_eq!((h.n_areas, h.kept()), (6, &[1, 2, 3, 4, 5, 6][..]));
         assert_eq!((h.purge_min, h.issued_day, h.issued_min), (60, 1, 0));
         assert_eq!(&h.sender, b"LONGSEND");
@@ -237,9 +255,23 @@ mod tests {
     #[test]
     fn names() {
         let orgs = [b"WXR", b"CIV", b"EAS", b"PEP", b"XYZ"].map(org_name);
-        assert_eq!(orgs, ["Weather service", "Civil authority", "Broadcaster", "Primary entry", "Unknown"]);
+        assert_eq!(
+            orgs,
+            [
+                "Weather service",
+                "Civil authority",
+                "Broadcaster",
+                "Primary entry",
+                "Unknown"
+            ]
+        );
         assert_eq!(event_name(b"ZZZ"), None);
-        assert!(EVENTS.lines().all(|l| event_name(l.as_bytes()[..3].try_into().unwrap()) == Some(&l[4..])), "every code finds its own name");
+        assert!(
+            EVENTS
+                .lines()
+                .all(|l| event_name(l.as_bytes()[..3].try_into().unwrap()) == Some(&l[4..])),
+            "every code finds its own name"
+        );
         assert!(is_test(b"NPT") && is_test(b"DMO") && is_test(b"RMT"));
     }
 }

@@ -118,7 +118,10 @@ mod tests {
     /// until the 1 ms timer fires; then the write goes on.
     #[test]
     fn the_ui_keeps_running_while_a_write_waits() {
-        let mut s = Sim { tick_after: 3, ..Default::default() };
+        let mut s = Sim {
+            tick_after: 3,
+            ..Default::default()
+        };
         let mut waits = 0;
         turn(&mut s, |t| {
             for _ in 0..5 {
@@ -131,14 +134,20 @@ mod tests {
         // 1 poll before the work, then each wait: armed, 4 polls with 3 sleeps between them
         assert_eq!(s.draws, 1 + 5 * 4);
         assert_eq!(s.spins, 0);
-        assert_eq!(s.log[..7], ["poll", "arm", "poll", "sleep", "poll", "sleep", "poll"]);
+        assert_eq!(
+            s.log[..7],
+            ["poll", "arm", "poll", "sleep", "poll", "sleep", "poll"]
+        );
     }
 
     /// SAFE-8.6: a timer that has already fired by the first poll ends the wait after one poll: the tasks still
     /// get their turn, and the wait never sleeps past it.
     #[test]
     fn a_wait_polls_at_least_once() {
-        let mut s = Sim { tick_after: 0, ..Default::default() };
+        let mut s = Sim {
+            tick_after: 0,
+            ..Default::default()
+        };
         pause(&mut s);
         assert_eq!(s.log, ["arm", "poll"]);
     }
@@ -147,7 +156,11 @@ mod tests {
     /// of polling the tasks again (which would poll its own future inside itself).
     #[test]
     fn a_wait_inside_a_poll_spins_and_never_polls() {
-        let mut s = Sim { tick_after: 1, ui_waits: true, ..Default::default() };
+        let mut s = Sim {
+            tick_after: 1,
+            ui_waits: true,
+            ..Default::default()
+        };
         turn(&mut s, |_| false);
         assert_eq!(s.log, ["poll", "spin", "sleep"]);
         assert_eq!(s.spins, 1);

@@ -41,7 +41,11 @@ pub struct Saved {
 /// elsewhere (the APRS record) the last 128 bytes stay erased, as in every sector it may copy (its footer goes
 /// there).
 fn area(base: u32) -> u32 {
-    if SETTINGS.contains(&base) { crate::SECTOR } else { crate::SECTOR - 128 }
+    if SETTINGS.contains(&base) {
+        crate::SECTOR
+    } else {
+        crate::SECTOR - 128
+    }
 }
 /// The bytes after a payload: its CRC.
 const TAIL: u32 = 4;
@@ -54,7 +58,10 @@ struct Copy {
 }
 
 fn read_copy<N: Nor>(f: &Flash<N>, base: u32, max: usize) -> Result<Copy> {
-    let mut c = Copy { newest: None, free: None };
+    let mut c = Copy {
+        newest: None,
+        free: None,
+    };
     let (mut off, area) = (0, area(base));
     while off + HEAD + TAIL <= area {
         let mut h = [0u8; HEAD as usize];
@@ -70,7 +77,11 @@ fn read_copy<N: Nor>(f: &Flash<N>, base: u32, max: usize) -> Result<Copy> {
         let mut t = [0u8; TAIL as usize];
         f.raw_read(base + off + HEAD + len, &mut t)?;
         if f.crc(base + off + 2, HEAD - 2 + len)? == u32_at(&t, 0) {
-            let s = Saved { at: base + off + HEAD, len, count: u32_at(&h, 4) };
+            let s = Saved {
+                at: base + off + HEAD,
+                len,
+                count: u32_at(&h, 4),
+            };
             if c.newest.is_none_or(|n| s.count > n.count) {
                 c.newest = Some(s);
             }
@@ -115,7 +126,9 @@ pub fn save_to<N: Nor>(f: &Flash<N>, copies: [u32; 2], payload: &[u8]) -> Result
     let count = cur.newest.map_or(1, |c| c.count.wrapping_add(1));
     let need = HEAD + payload.len() as u32 + TAIL;
     let at = match cur.free.filter(|_| cur.newest.is_some()) {
-        Some(off) if off + need <= area(cur_base) && f.blank(cur_base + off, need)? => cur_base + off,
+        Some(off) if off + need <= area(cur_base) && f.blank(cur_base + off, need)? => {
+            cur_base + off
+        }
         _ => {
             f.erase(other)?;
             other

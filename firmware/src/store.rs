@@ -57,8 +57,14 @@ pub(crate) struct Sus {
 /// the next suspend (ZB25VQ32D sections 6.2.8 and 8.5; Winbond's is 20 us). Zbit is every one of Alex's radios.
 pub(crate) fn sus_of(maker: u8) -> Option<Sus> {
     match maker {
-        0xEF => Some(Sus { mask: 0x80, t_rs_us: 20 }),
-        0x5E => Some(Sus { mask: 0x84, t_rs_us: 200 }),
+        0xEF => Some(Sus {
+            mask: 0x80,
+            t_rs_us: 20,
+        }),
+        0x5E => Some(Sus {
+            mask: 0x84,
+            t_rs_us: 200,
+        }),
         _ => None,
     }
 }
@@ -127,7 +133,14 @@ impl Chip {
         let spi = self.spi.as_mut().ok_or(NorError)?;
         {
             use ferrite_core::flashstats::*;
-            add(if op == SECTOR_ERASE { &ERASES } else { &PROGRAMS }, 1);
+            add(
+                if op == SECTOR_ERASE {
+                    &ERASES
+                } else {
+                    &PROGRAMS
+                },
+                1,
+            );
         }
         Self::command(spi, WRITE_ENABLE);
         spi.select(true);
@@ -141,7 +154,10 @@ impl Chip {
 
 impl Nor for Chip {
     fn read(&mut self, addr: u32, buf: &mut [u8]) -> ferrite_store::Result {
-        if addr.checked_add(buf.len() as u32).is_none_or(|e| e > self.size) {
+        if addr
+            .checked_add(buf.len() as u32)
+            .is_none_or(|e| e > self.size)
+        {
             return Err(NorError);
         }
         let active = self.active;
@@ -159,7 +175,10 @@ impl Nor for Chip {
         if let Some(k) = sus {
             Self::command(spi, SUSPEND);
             let mut t = 0;
-            while Self::status(spi, READ_STATUS2) & k.mask == 0 && Self::status(spi, READ_STATUS1) & 1 != 0 && t < 4 * T_SUS_US {
+            while Self::status(spi, READ_STATUS2) & k.mask == 0
+                && Self::status(spi, READ_STATUS1) & 1 != 0
+                && t < 4 * T_SUS_US
+            {
                 BusyDelay.delay_us(2);
                 t += 2;
             }
@@ -266,12 +285,23 @@ pub fn make() -> (Option<(u32, u32)>, &'static Store) {
     };
     let size = id.map_or(0, |i| i.1);
     let sus = id.and_then(|i| sus_of((i.0 >> 16) as u8)); // SAFE-1.3
-    // SBAR-23: made in place in its static (`FlashStore::init`), never on the stack: built here and then moved, it
-    // took a 30 KB frame on tx-bench, over the stack's room with the UI task's below it (a restart at every
-    // power-on, Dec 10, 2026). `tools/stackcheck.py` fails a build whose `make` frame grows back.
+                                                          // SBAR-23: made in place in its static (`FlashStore::init`), never on the stack: built here and then moved, it
+                                                          // took a 30 KB frame on tx-bench, over the stack's room with the UI task's below it (a restart at every
+                                                          // power-on, Dec 10, 2026). `tools/stackcheck.py` fails a build whose `make` frame grows back.
     let slot = cortex_m::singleton!(: MaybeUninit<Store> = MaybeUninit::uninit()).unwrap();
     // SAFETY: `RadioData::init_at` writes the whole RadioData.
-    let store: &'static Store = unsafe { Store::init(slot, Chip { spi, size, active: false, sus }, |d| RadioData::init_at(d)) };
+    let store: &'static Store = unsafe {
+        Store::init(
+            slot,
+            Chip {
+                spi,
+                size,
+                active: false,
+                sus,
+            },
+            |d| RadioData::init_at(d),
+        )
+    };
     store.set_deferred(true);
     let _ = STORE.init(Shared(store));
     (id, store)
@@ -309,7 +339,10 @@ pub async fn check_cal() -> ferrite_core::txcal::CalCrc {
 }
 
 /// BOOT-9: the SSB patch installed from the flasher's copy (the main loop does it, SAFE-8.6).
-pub async fn ssb_install(p: ferrite_core::ssb::Patch, patch: &'static [u8]) -> ferrite_store::Result<bool> {
+pub async fn ssb_install(
+    p: ferrite_core::ssb::Patch,
+    patch: &'static [u8],
+) -> ferrite_store::Result<bool> {
     SSB_ARGS.lock(|c| c.set(Some((p, patch))));
     SSB.wait().await.ok_or(NorError)
 }
@@ -319,10 +352,17 @@ pub async fn ssb_install(p: ferrite_core::ssb::Patch, patch: &'static [u8]) -> f
 /// this is the only caller of anything that waits on the chip (stackcheck checks it). False when there was nothing.
 #[inline(never)]
 pub fn work() -> bool {
-    let Some(s) = STORE.try_get() else { return false };
+    let Some(s) = STORE.try_get() else {
+        return false;
+    };
     let store = s.0;
     // SAFE-8.4: a write's hang names the store
-    let mark = || crate::restart::mark_task(ferrite_core::hangmark::task::STORAGE, ferrite_core::hangmark::WORK);
+    let mark = || {
+        crate::restart::mark_task(
+            ferrite_core::hangmark::task::STORAGE,
+            ferrite_core::hangmark::WORK,
+        )
+    };
     if ASK.load(Relaxed) != 0 || SSB_ARGS.lock(|c| c.get().is_some()) {
         mark();
         asks(store);
@@ -350,7 +390,11 @@ fn asks(store: &'static Store) {
         CAL.signal(store.check_cal());
     }
     if let Some((p, patch)) = SSB_ARGS.lock(|c| c.take()) {
-        SSB.signal(store.ssb_install(p, patch, ferrite_core::ssb::SOURCE_FLASHER).ok());
+        SSB.signal(
+            store
+                .ssb_install(p, patch, ferrite_core::ssb::SOURCE_FLASHER)
+                .ok(),
+        );
     }
 }
 

@@ -136,8 +136,26 @@ macro_rules! persist {
 }
 
 persist!(crate::data::Pos { lat, lon });
-persist!(XbCfg { side1, side2, power, timeout_10s, hang_ds, flags });
-persist!(HfMem { freq, mode, step, bw, agc, lna, bfo, recent, bands, band_bfo });
+persist!(XbCfg {
+    side1,
+    side2,
+    power,
+    timeout_10s,
+    hang_ds,
+    flags
+});
+persist!(HfMem {
+    freq,
+    mode,
+    step,
+    bw,
+    agc,
+    lna,
+    bfo,
+    recent,
+    bands,
+    band_bfo
+});
 /// A slot's settings. Split rides in the reverse byte (bit 0 reverse, bit 1 split) so the record keeps its
 /// length and older records (0 or 1 there) read as not split.
 impl Persist for SlotCfg {
@@ -202,11 +220,25 @@ macro_rules! settings_fields {
 impl Persist for Settings {
     fn save(&self, s: &mut dyn Sink) {
         // SAFETY: SETTINGS is Settings' own table (built by `fields!` from its fields, each by `offset_of!`).
-        unsafe { table_save((self as *const Settings).cast(), (&Settings::DEFAULT as *const Settings).cast(), &SETTINGS, s) }
+        unsafe {
+            table_save(
+                (self as *const Settings).cast(),
+                (&Settings::DEFAULT as *const Settings).cast(),
+                &SETTINGS,
+                s,
+            )
+        }
     }
     fn load(&mut self, r: &mut dyn Source) {
         // SAFETY: as in `save`.
-        unsafe { table_load((self as *mut Settings).cast(), (&Settings::DEFAULT as *const Settings).cast(), &SETTINGS, r) }
+        unsafe {
+            table_load(
+                (self as *mut Settings).cast(),
+                (&Settings::DEFAULT as *const Settings).cast(),
+                &SETTINGS,
+                r,
+            )
+        }
     }
 }
 
@@ -260,7 +292,11 @@ impl Leaf for Option<u16> {
 
 impl<const N: usize> Leaf for Text<N> {
     const CODE: u8 = {
-        assert!(N < 32 && core::mem::size_of::<Text<N>>() == N && core::mem::offset_of!(Text<N>, 0) == 0);
+        assert!(
+            N < 32
+                && core::mem::size_of::<Text<N>>() == N
+                && core::mem::offset_of!(Text<N>, 0) == 0
+        );
         K_BYTES << 5 | N as u8
     };
 }
@@ -298,13 +334,21 @@ subs! {
 /// same field as the offset (`fields!`).
 const fn field<S, T: Leaf>(_: fn(&S) -> &T, off: usize) -> Field {
     assert!(off <= u16::MAX as usize);
-    Field { off: off as u16, code: T::CODE, n: T::N }
+    Field {
+        off: off as u16,
+        code: T::CODE,
+        n: T::N,
+    }
 }
 
 /// A bool of the flag byte.
 const fn flag<S>(_: fn(&S) -> &bool, off: usize) -> Field {
     assert!(off <= u16::MAX as usize);
-    Field { off: off as u16, code: K_BOOL << 5 | 1, n: 1 }
+    Field {
+        off: off as u16,
+        code: K_BOOL << 5 | 1,
+        n: 1,
+    }
 }
 
 /// The table of `persist!`'s three-part form: the fields, the flag byte and its bools, the fields after it.
@@ -328,7 +372,8 @@ macro_rules! fields_len {
 
 /// The settings record's table. Read only when the settings are saved or loaded: slow flash.
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
-static SETTINGS: [Field; settings_fields!(fields_len, Settings)] = settings_fields!(fields, Settings);
+static SETTINGS: [Field; settings_fields!(fields_len, Settings)] =
+    settings_fields!(fields, Settings);
 
 /// What `persist!` saves, by `t`: the struct at `base`, its type's DEFAULT at `dflt` (for the flag byte).
 ///
@@ -354,7 +399,9 @@ unsafe fn table_save(base: *const u8, dflt: *const u8, t: &[Field], s: &mut dyn 
                     i += n;
                 }
                 // bytes, and a bool's 0 or 1
-                _ => (0..n).for_each(|k| s.put(core::slice::from_raw_parts(base.add(off + k * size), size))),
+                _ => (0..n).for_each(|k| {
+                    s.put(core::slice::from_raw_parts(base.add(off + k * size), size))
+                }),
             }
         }
         i += 1;
@@ -402,7 +449,11 @@ unsafe fn table_load(base: *mut u8, dflt: *const u8, t: &[Field], r: &mut dyn So
                             if kind == K_BOOL {
                                 b[0] = (b[0] != 0) as u8;
                             }
-                            core::ptr::copy_nonoverlapping(b.as_ptr(), base.add(off + k * size), size);
+                            core::ptr::copy_nonoverlapping(
+                                b.as_ptr(),
+                                base.add(off + k * size),
+                                size,
+                            );
                         }
                     }
                 }
@@ -514,7 +565,8 @@ impl App {
         }
         self.c_settled();
         self.send_radio_settings();
-        self.out.push(RadioCmd::BatterySave(crate::level(self.bsave)));
+        self.out
+            .push(RadioCmd::BatterySave(crate::level(self.bsave)));
     }
 }
 
@@ -595,7 +647,11 @@ mod tests {
     fn the_table_saves_and_loads_as_the_fields_did() {
         let base = saved(&Settings::DEFAULT);
         // every byte changed, then whatever loading that makes of it: settings that differ from the defaults
-        let bump: std::vec::Vec<u8> = base.iter().enumerate().map(|(i, b)| b.wrapping_add(1 + (i % 7) as u8)).collect();
+        let bump: std::vec::Vec<u8> = base
+            .iter()
+            .enumerate()
+            .map(|(i, b)| b.wrapping_add(1 + (i % 7) as u8))
+            .collect();
         let mut changed = old::Old::DEFAULT;
         changed.load(&mut SliceSource(&bump));
         // arbitrary records: each flag of the flag byte set and clear among them
@@ -615,7 +671,10 @@ mod tests {
             assert_eq!(saved(&s), saved(&old::Old(s)), "save");
         }
         assert_ne!(changed.0, Settings::DEFAULT);
-        for rec in [base.clone(), saved(&changed.0), bump].into_iter().chain(noise) {
+        for rec in [base.clone(), saved(&changed.0), bump]
+            .into_iter()
+            .chain(noise)
+        {
             for start in [Settings::DEFAULT, changed.0] {
                 for n in 0..=rec.len() {
                     let (mut a, mut b) = (start, old::Old(start));
@@ -652,13 +711,23 @@ mod tests {
         let mut v = Vec2(std::vec::Vec::new());
         Settings::DEFAULT.save(&mut v);
         let mut on = Vec2(std::vec::Vec::new());
-        Settings { spare_colour: 1, ..Settings::DEFAULT }.save(&mut on);
+        Settings {
+            spare_colour: 1,
+            ..Settings::DEFAULT
+        }
+        .save(&mut on);
         assert_eq!(on.0.len(), v.0.len());
         let at: std::vec::Vec<usize> = (0..v.0.len()).filter(|&i| v.0[i] != on.0[i]).collect();
         assert_eq!(at.len(), 1, "one byte, where Terminal colour was");
         let mut b = Settings::DEFAULT;
         b.load(&mut SliceSource(&on.0));
-        assert_eq!(Settings { spare_colour: 0, ..b }, Settings::DEFAULT);
+        assert_eq!(
+            Settings {
+                spare_colour: 0,
+                ..b
+            },
+            Settings::DEFAULT
+        );
         let mut x = Vec2(std::vec::Vec::new());
         b.save(&mut x);
         assert_eq!(x.0, on.0, "saved back as read");
@@ -737,8 +806,20 @@ mod tests {
         a.set_owner_line(2, long);
         let mut w = Vec2(std::vec::Vec::new());
         a.save(&mut w);
-        assert_eq!(w.0.len(), v.0.len(), "the same length: the rest has its bytes either way");
-        assert_eq!(w.0[..old.len()].iter().zip(old).filter(|(x, y)| x != y).count(), 20, "only the e-mail's first 20 changed in place");
+        assert_eq!(
+            w.0.len(),
+            v.0.len(),
+            "the same length: the rest has its bytes either way"
+        );
+        assert_eq!(
+            w.0[..old.len()]
+                .iter()
+                .zip(old)
+                .filter(|(x, y)| x != y)
+                .count(),
+            20,
+            "only the e-mail's first 20 changed in place"
+        );
         let mut c = Settings::DEFAULT;
         c.load(&mut SliceSource(&w.0));
         assert_eq!(c.owner_line(2).as_bytes(), long);
@@ -749,7 +830,10 @@ mod tests {
         assert_eq!(d.owner_line(2).as_bytes(), &long[..20]);
         // a shorter e-mail written over the long one leaves nothing of it behind
         c.set_owner_line(2, b"a@b.ca");
-        assert_eq!((c.owner_line(2).as_bytes(), c.email_more), (&b"a@b.ca"[..], Text::EMPTY));
+        assert_eq!(
+            (c.owner_line(2).as_bytes(), c.email_more),
+            (&b"a@b.ca"[..], Text::EMPTY)
+        );
         c.set_owner_line(2, &[b'x'; 50]);
         assert_eq!(c.owner_line(2).len(), 40, "cut at 40");
         c.set_owner_line(0, &[b'x'; 30]);
@@ -760,15 +844,24 @@ mod tests {
     /// with Tracker off and the port Bluetooth, so no radio starts beaconing on its own after the update.
     #[test]
     fn tracker_and_kiss_port_round_trip() {
-        let a = Settings { tracker: true, kiss_via: 1, ..Settings::DEFAULT };
+        let a = Settings {
+            tracker: true,
+            kiss_via: 1,
+            ..Settings::DEFAULT
+        };
         let mut v = Vec2(std::vec::Vec::new());
         a.save(&mut v);
         let mut b = Settings::DEFAULT;
         b.load(&mut SliceSource(&v.0));
         assert_eq!((b.tracker, b.kiss_via, b.aprs_select()), (true, 1, 1));
         let mut old = Settings::DEFAULT;
-        old.load(&mut SliceSource(&v.0[..v.0.len() - 8 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES])); // 0.9.5's: no Tracker, KISS port, 0.9.6 mark, 0 4 2 5, ACARS frequency, tool, colour, airband display, e-mail's rest or talk permit
-        assert_eq!((old.tracker, old.kiss_via, old.aprs_select()), (false, 2, 0));
+        old.load(&mut SliceSource(
+            &v.0[..v.0.len() - 8 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES],
+        )); // 0.9.5's: no Tracker, KISS port, 0.9.6 mark, 0 4 2 5, ACARS frequency, tool, colour, airband display, e-mail's rest or talk permit
+        assert_eq!(
+            (old.tracker, old.kiss_via, old.aprs_select()),
+            (false, 2, 0)
+        );
     }
 
     /// GPS-1.4: a radio keeps the setting it has. 0 6 1's byte is where the old on/off bool was, with Off and On
@@ -779,13 +872,25 @@ mod tests {
         use crate::settings::{GPS_AUTO, GPS_OFF, GPS_ON};
         let save = |gps: u8| {
             let mut v = Vec2(std::vec::Vec::new());
-            Settings { gps, ..Settings::DEFAULT }.save(&mut v);
+            Settings {
+                gps,
+                ..Settings::DEFAULT
+            }
+            .save(&mut v);
             v.0
         };
         let (off, on, auto) = (save(GPS_OFF), save(GPS_ON), save(GPS_AUTO));
-        assert_eq!((on.len(), auto.len()), (off.len(), off.len()), "the record's length stays");
+        assert_eq!(
+            (on.len(), auto.len()),
+            (off.len(), off.len()),
+            "the record's length stays"
+        );
         let at = off.iter().zip(&on).position(|(a, b)| a != b).unwrap();
-        assert_eq!((off[at], on[at], auto[at]), (false as u8, true as u8, 2), "as the old bool saved Off and On");
+        assert_eq!(
+            (off[at], on[at], auto[at]),
+            (false as u8, true as u8, 2),
+            "as the old bool saved Off and On"
+        );
         for (rec, want) in [(&off, GPS_OFF), (&on, GPS_ON), (&auto, GPS_AUTO)] {
             let mut b = Settings::DEFAULT;
             b.load(&mut SliceSource(rec));
@@ -793,7 +898,10 @@ mod tests {
         }
         let mut b = Settings::DEFAULT;
         b.load(&mut SliceSource(&on[..at]));
-        assert_eq!(b.gps, GPS_AUTO, "a record from before the byte: the default, Auto");
+        assert_eq!(
+            b.gps, GPS_AUTO,
+            "a record from before the byte: the default, Auto"
+        );
         let mut w = on.clone();
         w[at] = 7;
         b.load(&mut SliceSource(&w));
@@ -804,8 +912,15 @@ mod tests {
     /// A scan priority period past 0 1 3's choices (a damaged record) loads as the default (found by fuzzing).
     #[test]
     fn scan_priority_out_of_range_loads_as_the_default() {
-        for (v, want) in [(5u8, 5u8), (6, Settings::DEFAULT.scan_prio), (195, Settings::DEFAULT.scan_prio)] {
-            let mut b = Settings { scan_prio: v, ..Settings::DEFAULT };
+        for (v, want) in [
+            (5u8, 5u8),
+            (6, Settings::DEFAULT.scan_prio),
+            (195, Settings::DEFAULT.scan_prio),
+        ] {
+            let mut b = Settings {
+                scan_prio: v,
+                ..Settings::DEFAULT
+            };
             b.sanitize();
             assert_eq!(b.scan_prio, want, "{v}");
         }
@@ -820,7 +935,11 @@ mod tests {
         const { assert!(Settings::DEFAULT.scope_wf, "on out of the box") };
         for saved in [false, true] {
             let mut v = Vec2(std::vec::Vec::new());
-            Settings { scope_wf: saved, ..Settings::DEFAULT }.save(&mut v);
+            Settings {
+                scope_wf: saved,
+                ..Settings::DEFAULT
+            }
+            .save(&mut v);
             let mut b = Settings::DEFAULT;
             b.load(&mut SliceSource(&v.0));
             assert_eq!(b.scope_wf, saved);
@@ -830,12 +949,19 @@ mod tests {
     #[test]
     fn vfo_18_3_the_airband_display_round_trips() {
         let mut v = Vec2(std::vec::Vec::new());
-        Settings { air_freq: true, theme_color: 2, ..Settings::DEFAULT }.save(&mut v);
+        Settings {
+            air_freq: true,
+            theme_color: 2,
+            ..Settings::DEFAULT
+        }
+        .save(&mut v);
         let mut b = Settings::DEFAULT;
         b.load(&mut SliceSource(&v.0));
         assert!(b.air_freq, "saved and loaded");
         let mut old = Settings::DEFAULT;
-        old.load(&mut SliceSource(&v.0[..v.0.len() - 1 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES])); // before 0 7 3 4's byte
+        old.load(&mut SliceSource(
+            &v.0[..v.0.len() - 1 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES],
+        )); // before 0 7 3 4's byte
         assert!(!old.air_freq, "an older record shows the channel names");
         assert_eq!(old.theme_color, 2, "the settings before it load as saved");
     }
@@ -845,18 +971,44 @@ mod tests {
     #[test]
     fn disp_18_2_the_colour_round_trips() {
         let mut v = Vec2(std::vec::Vec::new());
-        Settings { theme: ferrite_ui::theme::COLOR, theme_color: 5, ..Settings::DEFAULT }.save(&mut v);
+        Settings {
+            theme: ferrite_ui::theme::COLOR,
+            theme_color: 5,
+            ..Settings::DEFAULT
+        }
+        .save(&mut v);
         let mut b = Settings::DEFAULT;
         b.load(&mut SliceSource(&v.0));
-        assert_eq!((b.theme, b.theme_color), (ferrite_ui::theme::COLOR, 5), "saved and loaded");
-        let mut old = Settings { theme_color: 3, ..Settings::DEFAULT };
-        old.load(&mut SliceSource(&v.0[..v.0.len() - 2 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES])); // before 0 7 1 2's byte
-        assert_eq!(old.theme_color, 3, "an older record leaves the colour as it was (Phosphor, the default, at power-on)");
-        assert_eq!(old.theme, ferrite_ui::theme::COLOR, "the settings before it load as saved");
+        assert_eq!(
+            (b.theme, b.theme_color),
+            (ferrite_ui::theme::COLOR, 5),
+            "saved and loaded"
+        );
+        let mut old = Settings {
+            theme_color: 3,
+            ..Settings::DEFAULT
+        };
+        old.load(&mut SliceSource(
+            &v.0[..v.0.len() - 2 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES],
+        )); // before 0 7 1 2's byte
+        assert_eq!(
+            old.theme_color, 3,
+            "an older record leaves the colour as it was (Phosphor, the default, at power-on)"
+        );
+        assert_eq!(
+            old.theme,
+            ferrite_ui::theme::COLOR,
+            "the settings before it load as saved"
+        );
         let mut fresh = Settings::DEFAULT;
-        fresh.load(&mut SliceSource(&v.0[..v.0.len() - 2 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES]));
+        fresh.load(&mut SliceSource(
+            &v.0[..v.0.len() - 2 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES],
+        ));
         assert_eq!(fresh.theme_color, 0, "from the defaults: Phosphor");
-        let mut b = Settings { theme_color: crate::settings::COLORS.len() as u8, ..Settings::DEFAULT };
+        let mut b = Settings {
+            theme_color: crate::settings::COLORS.len() as u8,
+            ..Settings::DEFAULT
+        };
         b.sanitize();
         assert_eq!(b.theme_color, 0, "out of range: Phosphor");
     }
@@ -872,9 +1024,15 @@ mod tests {
             a.save(&mut v);
             let mut b = Settings::DEFAULT;
             b.mic_v2 = false; // as the store's loader sets it
-            b.load(&mut SliceSource(&v.0[..v.0.len() - 6 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES])); // before `mic_v2`, 0 4 2 5's speed, the ACARS frequency, the resumed tool, the colour, the airband display, the e-mail's rest and the talk permit or talk permit
+            b.load(&mut SliceSource(
+                &v.0[..v.0.len() - 6 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES],
+            )); // before `mic_v2`, 0 4 2 5's speed, the ACARS frequency, the resumed tool, the colour, the airband display, the e-mail's rest and the talk permit or talk permit
             b.mic_upgrade();
-            assert_eq!((b.mic_gain, b.mic_v2), (want, true), "old record at {stored}");
+            assert_eq!(
+                (b.mic_gain, b.mic_v2),
+                (want, true),
+                "old record at {stored}"
+            );
         }
         let mut a = Settings::DEFAULT;
         a.mic_gain = 5;
@@ -896,7 +1054,11 @@ mod tests {
         a.save(&mut v);
         let mut b = Settings::DEFAULT;
         b.load(&mut SliceSource(&v.0[..v.0.len() - AFTER_SPARE]));
-        assert_eq!((b.mic_gain, b.tx_timeout_s()), (8, 120), "TX-30: an older record's timeout is the default");
+        assert_eq!(
+            (b.mic_gain, b.tx_timeout_s()),
+            (8, 120),
+            "TX-30: an older record's timeout is the default"
+        );
         b.load(&mut SliceSource(&v.0));
         assert_eq!(b.mic_gain, 8);
     }
@@ -905,8 +1067,11 @@ mod tests {
     /// `settings::MAX_PAYLOAD`).
     #[test]
     fn record_fits_the_store() {
-        let leak = || -> &'static mut Settings { std::boxed::Box::leak(std::boxed::Box::new(Settings::DEFAULT)) };
-        let alert = || std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
+        let leak = || -> &'static mut Settings {
+            std::boxed::Box::leak(std::boxed::Box::new(Settings::DEFAULT))
+        };
+        let alert =
+            || std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
         let a = App::new(leak(), alert());
         let mut c = Count(2);
         Settings::DEFAULT.save(&mut c);
@@ -938,7 +1103,8 @@ mod tests {
             s.aprs_mode = aprs;
             std::boxed::Box::leak(std::boxed::Box::new(s))
         };
-        let alert = || std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
+        let alert =
+            || std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
         let mut a = App::new(leak(true), alert());
         a.set_watch(0);
         a.active = 2;
@@ -948,8 +1114,16 @@ mod tests {
         let mut b = App::new(leak(true), alert());
         b.restore_state(&mut SliceSource(&v.0), &store);
         assert_eq!(b.active, 2);
-        assert!(b.out.q.len() <= 25, "{} waiting: the queue (32) keeps room past the burst", b.out.q.len()); // 25: TONE-21.5's volume
-        assert_eq!(boot_cmds(&mut b)[0], Some(2), "MODE-6.5: the saved active slot reaches the Radio task");
+        assert!(
+            b.out.q.len() <= 25,
+            "{} waiting: the queue (32) keeps room past the burst",
+            b.out.q.len()
+        ); // 25: TONE-21.5's volume
+        assert_eq!(
+            boot_cmds(&mut b)[0],
+            Some(2),
+            "MODE-6.5: the saved active slot reaches the Radio task"
+        );
     }
 
     /// MODE-6.5: the power-on burst, App::new and then the saved state, fits the UI's queue: the Radio task gets the
@@ -957,8 +1131,11 @@ mod tests {
     #[test]
     fn app_state_round_trip() {
         let store = Sample::new();
-        let leak = || -> &'static mut Settings { std::boxed::Box::leak(std::boxed::Box::new(Settings::DEFAULT)) };
-        let alert = || std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
+        let leak = || -> &'static mut Settings {
+            std::boxed::Box::leak(std::boxed::Box::new(Settings::DEFAULT))
+        };
+        let alert =
+            || std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
         let mut a = App::new(leak(), alert());
         a.set_channel(1, 1, 1, &store);
         a.set_watch(2);
@@ -970,8 +1147,16 @@ mod tests {
         b.restore_state(&mut SliceSource(&v.0), &store);
         assert_eq!(b.active, 2);
         assert_eq!(b.watch, 2);
-        assert_eq!(boot_cmds(&mut b), [Some(2), Some(0b111), Some(0)], "MODE-6.5: active, watch, APRS slot");
-        assert_eq!(boot_cmds(&mut App::new(leak(), alert()))[0], Some(0), "first boot: App::new alone");
+        assert_eq!(
+            boot_cmds(&mut b),
+            [Some(2), Some(0b111), Some(0)],
+            "MODE-6.5: active, watch, APRS slot"
+        );
+        assert_eq!(
+            boot_cmds(&mut App::new(leak(), alert()))[0],
+            Some(0),
+            "first boot: App::new alone"
+        );
 
         assert_eq!(b.slots[0].vfo, 14_652_000);
         assert_eq!(b.slots[1].ch.map(|c| c.num), a.slots[1].ch.map(|c| c.num));

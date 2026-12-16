@@ -28,7 +28,10 @@ impl Pos {
     /// GPS-3.2: on the globe: latitude within ±90°, longitude within ±180° (degrees x 1e7). A position from a damaged
     /// store or over the link can be past either (ferrite#149: the grid square overflowed).
     pub fn on_globe(self) -> Pos {
-        Pos { lat: self.lat.clamp(-900_000_000, 900_000_000), lon: self.lon.clamp(-1_800_000_000, 1_800_000_000) }
+        Pos {
+            lat: self.lat.clamp(-900_000_000, 900_000_000),
+            lon: self.lon.clamp(-1_800_000_000, 1_800_000_000),
+        }
     }
 }
 
@@ -48,10 +51,21 @@ pub enum Src {
 
 impl Src {
     /// In the order the log stores them (a record's source byte): new sources go at the end.
-    pub const ALL: [Src; 8] = [Src::Aprs, Src::Pocsag, Src::Same, Src::Dsc, Src::Ais, Src::Dtmf, Src::Selcall, Src::Gps];
+    pub const ALL: [Src; 8] = [
+        Src::Aprs,
+        Src::Pocsag,
+        Src::Same,
+        Src::Dsc,
+        Src::Ais,
+        Src::Dtmf,
+        Src::Selcall,
+        Src::Gps,
+    ];
 
     pub fn name(self) -> &'static str {
-        ["APRS", "Pager", "SAME", "DSC", "AIS", "DTMF", "Selcall", "GPS"][self as usize]
+        [
+            "APRS", "Pager", "SAME", "DSC", "AIS", "DTMF", "Selcall", "GPS",
+        ][self as usize]
     }
 }
 
@@ -128,7 +142,16 @@ crate::screens::shared::mix_enum!(SymKind);
 
 impl SymKind {
     /// In discriminant order (`SymKind::ALL[s as usize] == s`).
-    pub const ALL: [SymKind; 8] = [SymKind::Car, SymKind::Home, SymKind::Digi, SymKind::Wx, SymKind::Ht, SymKind::IGate, SymKind::Truck, SymKind::Boat];
+    pub const ALL: [SymKind; 8] = [
+        SymKind::Car,
+        SymKind::Home,
+        SymKind::Digi,
+        SymKind::Wx,
+        SymKind::Ht,
+        SymKind::IGate,
+        SymKind::Truck,
+        SymKind::Boat,
+    ];
 
     pub fn name(self) -> &'static str {
         ["Car", "Home", "Digi", "WX", "HT", "iGate", "Truck", "Boat"][self as usize]
@@ -154,19 +177,51 @@ impl crate::screens::shared::MixIn for Sym {
 #[allow(non_upper_case_globals)]
 impl Sym {
     // A symbol of each kind (the sample stations and the tests).
-    pub const Car: Sym = Sym { table: b'/', code: b'>' };
-    pub const Home: Sym = Sym { table: b'/', code: b'-' };
-    pub const Digi: Sym = Sym { table: b'/', code: b'#' };
-    pub const Wx: Sym = Sym { table: b'/', code: b'_' };
-    pub const Ht: Sym = Sym { table: b'/', code: b'[' };
-    pub const IGate: Sym = Sym { table: b'I', code: b'&' };
-    pub const Truck: Sym = Sym { table: b'/', code: b'k' };
-    pub const Boat: Sym = Sym { table: b'/', code: b's' };
+    pub const Car: Sym = Sym {
+        table: b'/',
+        code: b'>',
+    };
+    pub const Home: Sym = Sym {
+        table: b'/',
+        code: b'-',
+    };
+    pub const Digi: Sym = Sym {
+        table: b'/',
+        code: b'#',
+    };
+    pub const Wx: Sym = Sym {
+        table: b'/',
+        code: b'_',
+    };
+    pub const Ht: Sym = Sym {
+        table: b'/',
+        code: b'[',
+    };
+    pub const IGate: Sym = Sym {
+        table: b'I',
+        code: b'&',
+    };
+    pub const Truck: Sym = Sym {
+        table: b'/',
+        code: b'k',
+    };
+    pub const Boat: Sym = Sym {
+        table: b'/',
+        code: b's',
+    };
 
     /// The symbol from a position's table and code; anything outside APRS's characters is a person (HT), as before.
     pub fn new(table: u8, code: u8) -> Sym {
-        let ok = (0x21..=0x7E).contains(&code) && (table == b'/' || table == b'\\' || table.is_ascii_digit() || table.is_ascii_uppercase());
-        if ok { Sym { table, code } } else { Sym::Ht }
+        let ok = (0x21..=0x7E).contains(&code)
+            && (table == b'/'
+                || table == b'\\'
+                || table.is_ascii_digit()
+                || table.is_ascii_uppercase());
+        if ok {
+            Sym { table, code }
+        } else {
+            Sym::Ht
+        }
     }
 
     /// The alternate table (with or without an overlay).
@@ -198,7 +253,10 @@ impl Sym {
 
     /// The row's icon key (APRS-3.3, [`crate::screens::lists::Row2::icon`]): alternate (bit 16), code, overlay; never 0.
     pub fn icon_key(self) -> u32 {
-        1 << 24 | (self.alternate() as u32) << 16 | (self.code as u32) << 8 | self.overlay().unwrap_or(0) as u32
+        1 << 24
+            | (self.alternate() as u32) << 16
+            | (self.code as u32) << 8
+            | self.overlay().unwrap_or(0) as u32
     }
 
     /// The kind's name: the text shown where no icon is drawn.
@@ -235,7 +293,23 @@ pub struct Station {
     pub mic_e: u8,
 }
 
-crate::screens::shared::mix_fields!(Station { call, sym, pos, ago_s, via, course, alt_m, times, comment, msg, msg_min, msg_to, fx25, device, mic_e });
+crate::screens::shared::mix_fields!(Station {
+    call,
+    sym,
+    pos,
+    ago_s,
+    via,
+    course,
+    alt_m,
+    times,
+    comment,
+    msg,
+    msg_min,
+    msg_to,
+    fx25,
+    device,
+    mic_e
+});
 
 /// A message's state (APRS-6, APRS-13, APRS-34).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -364,7 +438,19 @@ pub struct Fix {
     pub phone_send: bool,
 }
 
-crate::screens::shared::mix_fields!(Fix { pos, three_d, alt_m, speed_kmh, heading, hdop_x10, used, age_s, utc_s, phone, phone_send });
+crate::screens::shared::mix_fields!(Fix {
+    pos,
+    three_d,
+    alt_m,
+    speed_kmh,
+    heading,
+    hdop_x10,
+    used,
+    age_s,
+    utc_s,
+    phone,
+    phone_send
+});
 
 /// A satellite in view.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -424,7 +510,6 @@ pub struct ZoneCfg {
     pub pri: [Option<u16>; 2],
 }
 
-
 /// A DTMF memory (0 8 5 2, chapter 17): up to 16 symbols as nibbles, 0-9, A-D (10-13), * (14), # (15).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Dtmf {
@@ -474,7 +559,9 @@ impl Dtmf {
     pub fn parse(s: &[u8]) -> Option<Dtmf> {
         let mut d = Dtmf::default();
         for c in s {
-            let n = DTMF_CHARS.iter().position(|x| *x == c.to_ascii_uppercase())?;
+            let n = DTMF_CHARS
+                .iter()
+                .position(|x| *x == c.to_ascii_uppercase())?;
             if !d.push(n as u8) {
                 return None;
             }
@@ -562,7 +649,12 @@ pub enum Op {
     AddWaypoint(Pos, Buf<16>),
     /// From the link (LINK-58): range preset i's skipped frequencies `at`.. (up to [`SKIP_CHUNK`] of `f`, those
     /// below `count`), and the list's length set to `count` (0 clears it). A whole list goes as up to four of these.
-    PresetSkips { preset: u8, at: u8, count: u8, f: [Freq10; SKIP_CHUNK] },
+    PresetSkips {
+        preset: u8,
+        at: u8,
+        count: u8,
+        f: [Freq10; SKIP_CHUNK],
+    },
     /// From the link (LINK-55): waypoint i (newest first) replaced, or with i [`ferrite_core::link::ADD`] (any i
     /// past the last) added as the newest; refused when the store is full.
     PutWaypoint(u16, Waypoint),
@@ -588,10 +680,18 @@ impl Op {
     pub fn lists(&self) -> u8 {
         use crate::chan::{LISTS_CHANNELS as C, LISTS_PRESETS as P, LISTS_ZONES as Z};
         match self {
-            Op::DeleteChannel(_) | Op::Skip(..) | Op::Hide(..) | Op::Move(..) | Op::Renumber(..) => C,
+            Op::DeleteChannel(_)
+            | Op::Skip(..)
+            | Op::Hide(..)
+            | Op::Move(..)
+            | Op::Renumber(..) => C,
             Op::DeleteZone(_) => C | Z, // its channels go to no zone
             Op::NewZone | Op::Zone(..) | Op::RenameZone(..) | Op::PutZone(..) => Z,
-            Op::Preset(..) | Op::NewPreset | Op::PutPreset(..) | Op::DeletePreset(_) | Op::PresetSkips { .. } => P,
+            Op::Preset(..)
+            | Op::NewPreset
+            | Op::PutPreset(..)
+            | Op::DeletePreset(_)
+            | Op::PresetSkips { .. } => P,
             Op::Wipe => C | Z | P,
             _ => 0,
         }
@@ -603,7 +703,8 @@ impl Op {
 /// SETUP-13: the callsign APRS sends as fits an AX.25 address: 1-6 characters before the SSID (a longer one, kept
 /// for CW ID, sends nothing, so beacons and messages are refused up front rather than queued and dropped).
 pub fn ax25_call_ok(call: &[u8]) -> bool {
-    (1..=crate::screens::transmit::AX25_CALL).contains(&call.split(|&c| c == b'-').next().map_or(0, <[u8]>::len))
+    (1..=crate::screens::transmit::AX25_CALL)
+        .contains(&call.split(|&c| c == b'-').next().map_or(0, <[u8]>::len))
 }
 
 /// LINK-60 (decision 333): a raw write of the SPI flash's data range, as `DATA_WRITE` asks it.
@@ -612,7 +713,11 @@ pub enum DataWrite {
     /// The 4 KB sector at this address erased.
     Erase(u32),
     /// `len` bytes of `bytes` programmed at `addr` (one page, erased bytes).
-    Program { addr: u32, len: u8, bytes: [u8; ferrite_core::link::data::PROGRAM_MAX] },
+    Program {
+        addr: u32,
+        len: u8,
+        bytes: [u8; ferrite_core::link::data::PROGRAM_MAX],
+    },
     /// The move finished (LINK-62, decision 339): this layout's header checked and the migration mark cleared; the
     /// radio restarts after.
     Stamp,
@@ -625,7 +730,11 @@ pub enum SsbWrite {
     /// The region erased; the patch stored until now is gone (HF mode hides USB, LSB and CW meanwhile).
     Begin,
     /// `len` bytes of `bytes` at `off` in the patch.
-    Program { off: u16, len: u8, bytes: [u8; ferrite_core::link::ssb::PROGRAM_MAX] },
+    Program {
+        off: u16,
+        len: u8,
+        bytes: [u8; ferrite_core::link::ssb::PROGRAM_MAX],
+    },
     /// The header written, only if what the region holds is this patch (length, records, SHA-256).
     Finish(ferrite_core::ssb::Patch),
 }
@@ -652,7 +761,11 @@ pub trait Data {
     /// whole record, for the lists that look through the log for one source (the inbox's pages, DEC-22). By
     /// default from [`Data::event`].
     fn event_head(&self, i: u16) -> Option<EventHead> {
-        self.event(i).map(|e| EventHead { src: e.src, part: e.is_part(), unread: e.unread })
+        self.event(i).map(|e| EventHead {
+            src: e.src,
+            part: e.is_part(),
+            unread: e.unread,
+        })
     }
     /// Event `i`'s sequence number (newest first, as [`Data::event`]): one more for each event ever logged, so the
     /// link's `LOG_READ` (LINK-42) can go on from where it was while new ones arrive. By default the count.
@@ -754,7 +867,9 @@ pub trait Data {
         None
     }
     fn contact_of(&self, call: &[u8]) -> Option<Contact> {
-        (0..self.contacts()).filter_map(|i| self.contact(i)).find(|c| c.call.as_bytes() == call)
+        (0..self.contacts())
+            .filter_map(|i| self.contact(i))
+            .find(|c| c.call.as_bytes() == call)
     }
 
     fn waypoints(&self) -> u16 {
@@ -797,7 +912,10 @@ pub trait Data {
         None
     }
     fn zone_cfg(&self, _zone: ZoneId) -> ZoneCfg {
-        ZoneCfg { shown: true, ..ZoneCfg::default() }
+        ZoneCfg {
+            shown: true,
+            ..ZoneCfg::default()
+        }
     }
 
     /// Range preset `i`'s skipped frequency `j` (SCAN-10), below its `skips`.
@@ -819,7 +937,10 @@ pub trait Data {
     }
     /// DEC-24.1: the name given to `capcode`, if any (the first of the pager names that has it).
     fn pager_name_of(&self, capcode: u32) -> Option<Buf<{ crate::pager::NAME_MAX }>> {
-        (0..crate::pager::NAMES).filter_map(|i| self.pager_name(i)).find(|n| n.capcode == capcode).map(|n| n.name)
+        (0..crate::pager::NAMES)
+            .filter_map(|i| self.pager_name(i))
+            .find(|n| n.capcode == capcode)
+            .map(|n| n.name)
     }
     /// ACARS-3.2: your own ACARS frequencies (0 for none), read from flash when asked: no RAM while unused.
     fn acars_own(&self) -> [Freq10; crate::acars::OWN] {
@@ -924,7 +1045,11 @@ pub trait Data {
 
     /// How many more writes the store's queue takes now (LINK-41.1: a `WRITE_MANY` frame goes to it whole).
     fn write_room(&self) -> usize {
-        if self.busy() { 0 } else { 8 }
+        if self.busy() {
+            0
+        } else {
+            8
+        }
     }
 }
 

@@ -26,8 +26,12 @@ pub fn offset(alternate: bool, code: u8) -> Option<u32> {
 
 /// The icon's pixels into `buf`: false when there is none to draw (no good part, outside the codes, an empty icon).
 pub fn read(alternate: bool, code: u8, buf: &mut [u8; ICON]) -> bool {
-    let Some(off) = offset(alternate, code) else { return false };
-    part::ok(&part::SYMBOLS) && part::read_body(&part::SYMBOLS, off, buf) && buf.iter().any(|&b| b != 0)
+    let Some(off) = offset(alternate, code) else {
+        return false;
+    };
+    part::ok(&part::SYMBOLS)
+        && part::read_body(&part::SYMBOLS, off, buf)
+        && buf.iter().any(|&b| b != 0)
 }
 
 /// Whether the icon would draw (the caller chooses between it and its text tag).

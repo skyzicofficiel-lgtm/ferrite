@@ -29,7 +29,15 @@ pub(super) struct FskRun {
 
 impl FskRun {
     fn new(cfg: Cfg, tx: Option<u16>) -> Self {
-        FskRun { cfg, tx, spent: false, chip: None, at: None, frame: RxFrame::default(), stats: Stats::default() }
+        FskRun {
+            cfg,
+            tx,
+            spent: false,
+            chip: None,
+            at: None,
+            frame: RxFrame::default(),
+            stats: Stats::default(),
+        }
     }
 
     /// `fsk tx`'s frames still wait for a key-up.
@@ -52,11 +60,17 @@ impl Radio {
                 self.fsk = Some(FskRun::new(cfg, None));
             }
             #[cfg(not(feature = "tx"))]
-            Ask::Tx(..) => return DebugAns::Refused("the receive-only build has no transmit: fsk tx needs the tx-bench build"),
+            Ask::Tx(..) => {
+                return DebugAns::Refused(
+                    "the receive-only build has no transmit: fsk tx needs the tx-bench build",
+                )
+            }
             #[cfg(feature = "tx")]
             Ask::Tx(cfg, n) => {
                 if !crate::chan::DRY_TX.load(core::sync::atomic::Ordering::SeqCst) {
-                    return DebugAns::Refused("Dry TX is off: fsk tx keys only with Dry TX on (0 8 8 5)");
+                    return DebugAns::Refused(
+                        "Dry TX is off: fsk tx keys only with Dry TX on (0 8 8 5)",
+                    );
                 }
                 if self.path.keyed().is_some() {
                     return DebugAns::Refused("transmitting: try again after the unkey");
@@ -71,8 +85,20 @@ impl Radio {
 
     fn fsk_report(&self) -> Report {
         match &self.fsk {
-            None => Report { cfg: None, tx: None, armed: false, chip: None, stats: Stats::default() },
-            Some(r) => Report { cfg: Some(r.cfg), tx: r.tx, armed: r.tx_armed(), chip: r.chip, stats: r.stats },
+            None => Report {
+                cfg: None,
+                tx: None,
+                armed: false,
+                chip: None,
+                stats: Stats::default(),
+            },
+            Some(r) => Report {
+                cfg: Some(r.cfg),
+                tx: r.tx,
+                armed: r.tx_armed(),
+                chip: r.chip,
+                stats: r.stats,
+            },
         }
     }
 
@@ -105,7 +131,9 @@ impl Radio {
 
     /// TERM-43 `fsk rx`, each tick in SAME's place: set up on the active slot's chip after any retune, then its flags.
     pub(super) fn fsk_tick(&mut self) {
-        let Some(mut run) = self.fsk.take() else { return };
+        let Some(mut run) = self.fsk.take() else {
+            return;
+        };
         if run.tx.is_none() {
             self.fsk_rx_step(&mut run);
         }
@@ -114,7 +142,9 @@ impl Radio {
 
     fn fsk_rx_step(&mut self, run: &mut FskRun) {
         let active = self.active;
-        let chip = (0..2u8).find(|&n| self.has(n) && self.tuned[n as usize].is_some_and(|(s, f)| s == active && f != 0));
+        let chip = (0..2u8).find(|&n| {
+            self.has(n) && self.tuned[n as usize].is_some_and(|(s, f)| s == active && f != 0)
+        });
         let at = chip.and_then(|n| self.tuned[n as usize]);
         if chip != run.chip || at != run.at {
             (run.chip, run.at, run.frame) = (chip, at, RxFrame::default());
@@ -156,7 +186,9 @@ impl Radio {
     /// the key-up is an ordinary one.
     #[cfg(feature = "tx")]
     pub(super) fn fsk_tx_armed(&mut self) -> bool {
-        let Some(run) = self.fsk.as_mut().filter(|r| r.tx_armed()) else { return false };
+        let Some(run) = self.fsk.as_mut().filter(|r| r.tx_armed()) else {
+            return false;
+        };
         if !crate::chan::DRY_TX.load(core::sync::atomic::Ordering::SeqCst) {
             run.spent = true;
             log(b"fsk tx dropped: Dry TX is off", 0);
@@ -173,14 +205,19 @@ impl Radio {
         (run.spent, run.chip, run.stats.sent) = (true, Some(n), 0);
         let cfg = run.cfg;
         radio_chip::fsk_bench_tx_begin(&mut self.chip(n), &cfg, narrow, 0);
-        log(b"fsk tx frames ", self.fsk.as_ref().and_then(|r| r.tx).unwrap_or(0) as u32);
+        log(
+            b"fsk tx frames ",
+            self.fsk.as_ref().and_then(|r| r.tx).unwrap_or(0) as u32,
+        );
     }
 
     /// TERM-43, the keyed tick: at each transmit-done flag, the next frame, or the end of the frames.
     #[cfg(feature = "tx")]
     pub(super) fn fsk_tx_poll(&mut self) {
         let Some(run) = self.fsk.as_ref() else { return };
-        let (Some(total), Some(n), cfg, sent) = (run.tx, run.chip, run.cfg, run.stats.sent) else { return };
+        let (Some(total), Some(n), cfg, sent) = (run.tx, run.chip, run.cfg, run.stats.sent) else {
+            return;
+        };
         if sent >= total || !self.has(n) || self.chip(n).interrupts() & int::FSK_TX_DONE == 0 {
             return;
         }
@@ -199,11 +236,22 @@ impl Radio {
     /// TERM-43: the key-up ends (release, cut, any unkey): a frame still going out is stopped and the modem off.
     #[cfg(feature = "tx")]
     pub(super) fn fsk_tx_stop(&mut self) {
-        let Some(run) = self.fsk.as_mut().filter(|r| r.tx.is_some()) else { return };
-        let (Some(n), cfg, done) = (run.chip.take(), run.cfg, run.stats.sent >= run.tx.unwrap_or(0)) else { return };
+        let Some(run) = self.fsk.as_mut().filter(|r| r.tx.is_some()) else {
+            return;
+        };
+        let (Some(n), cfg, done) = (
+            run.chip.take(),
+            run.cfg,
+            run.stats.sent >= run.tx.unwrap_or(0),
+        ) else {
+            return;
+        };
         if !done && self.has(n) {
             radio_chip::fsk_bench_tx_end(&mut self.chip(n), &cfg);
-            log(b"fsk tx cut at frame ", self.fsk.as_ref().map_or(0, |r| r.stats.sent) as u32);
+            log(
+                b"fsk tx cut at frame ",
+                self.fsk.as_ref().map_or(0, |r| r.stats.sent) as u32,
+            );
         }
     }
 }

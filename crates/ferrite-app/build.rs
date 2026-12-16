@@ -33,13 +33,20 @@ fn literal(b: &[u8], i: usize) -> Result<(Lit, usize), String> {
                 b'0' => v.push(0),
                 b'\\' | b'"' | b'\'' => v.push(b[j]),
                 b'x' => {
-                    v.push(u8::from_str_radix(std::str::from_utf8(&b[j + 1..j + 3]).unwrap(), 16).map_err(|e| e.to_string())?);
+                    v.push(
+                        u8::from_str_radix(std::str::from_utf8(&b[j + 1..j + 3]).unwrap(), 16)
+                            .map_err(|e| e.to_string())?,
+                    );
                     j += 2;
                 }
                 b'u' => {
-                    let end = j + b[j..].iter().position(|&c| c == b'}').ok_or("no } in \\u{}")?;
+                    let end = j + b[j..]
+                        .iter()
+                        .position(|&c| c == b'}')
+                        .ok_or("no } in \\u{}")?;
                     let h = std::str::from_utf8(&b[j + 2..end]).unwrap();
-                    let c = char::from_u32(u32::from_str_radix(h, 16).map_err(|e| e.to_string())?).ok_or("bad \\u")?;
+                    let c = char::from_u32(u32::from_str_radix(h, 16).map_err(|e| e.to_string())?)
+                        .ok_or("bad \\u")?;
                     let mut t = [0u8; 4];
                     v.extend_from_slice(c.encode_utf8(&mut t).as_bytes());
                     j = end;
@@ -60,11 +67,20 @@ fn literal(b: &[u8], i: usize) -> Result<(Lit, usize), String> {
     if j >= b.len() {
         return Err("no closing quote".into());
     }
-    Ok((Lit { raw: String::from_utf8(b[i + 1..j].to_vec()).unwrap(), value: v }, j + 1))
+    Ok((
+        Lit {
+            raw: String::from_utf8(b[i + 1..j].to_vec()).unwrap(),
+            value: v,
+        },
+        j + 1,
+    ))
 }
 
 fn rs_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
-    let mut v: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).collect();
+    let mut v: Vec<_> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
     v.sort();
     for p in v {
         if p.is_dir() {
@@ -91,17 +107,26 @@ fn texts() {
             let at = k + p;
             k = at + 4;
             let line_start = src[..at].rfind('\n').map_or(0, |n| n + 1);
-            if src[line_start..at].contains("//") || at > 0 && (b[at - 1].is_ascii_alphanumeric() || b[at - 1] == b'_') {
+            if src[line_start..at].contains("//")
+                || at > 0 && (b[at - 1].is_ascii_alphanumeric() || b[at - 1] == b'_')
+            {
                 continue;
             }
             // the first argument (an expression without quotes), a comma, then the literal
-            let Some(q) = src[k..].find(['"', ')', ';']) else { continue };
+            let Some(q) = src[k..].find(['"', ')', ';']) else {
+                continue;
+            };
             if b[k + q] != b'"' || !src[k..k + q].contains(',') {
                 continue;
             }
             let (lit, _) = literal(b, k + q).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
             if lit.value.len() > 255 {
-                panic!("{}: a text of {} bytes (255 at most: split it): {}", f.display(), lit.value.len(), lit.raw);
+                panic!(
+                    "{}: a text of {} bytes (255 at most: split it): {}",
+                    f.display(),
+                    lit.value.len(),
+                    lit.raw
+                );
             }
             if !lits.iter().any(|l| l.raw == lit.raw) {
                 lits.push(lit);
@@ -120,7 +145,9 @@ fn texts() {
             };
             // not in a comment, nor part of a longer name
             let line_start = src[..at].rfind('\n').map_or(0, |n| n + 1);
-            if src[line_start..at].contains("//") || at > 0 && (b[at - 1].is_ascii_alphanumeric() || b[at - 1] == b'_') {
+            if src[line_start..at].contains("//")
+                || at > 0 && (b[at - 1].is_ascii_alphanumeric() || b[at - 1] == b'_')
+            {
                 continue;
             }
             let mut j = at + skip;
@@ -132,7 +159,12 @@ fn texts() {
             }
             let (lit, end) = literal(b, j).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
             if lit.value.len() > 255 {
-                panic!("{}: a text of {} bytes (255 at most: split it): {}", f.display(), lit.value.len(), lit.raw);
+                panic!(
+                    "{}: a text of {} bytes (255 at most: split it): {}",
+                    f.display(),
+                    lit.value.len(),
+                    lit.raw
+                );
             }
             if !lits.iter().any(|l| l.raw == lit.raw) {
                 lits.push(lit);
@@ -140,7 +172,10 @@ fn texts() {
             i = end;
         }
     }
-    assert!(lits.len() < 31 << 6, "too many texts for txtc!'s two characters");
+    assert!(
+        lits.len() < 31 << 6,
+        "too many texts for txtc!'s two characters"
+    );
     // The body: count u16, 0 u16, an entry per text (offset from the body's start, length in the top 8 bits), texts.
     let n = lits.len();
     let mut body = Vec::new();
@@ -154,7 +189,9 @@ fn texts() {
     for l in &lits {
         body.extend_from_slice(&l.value);
     }
-    let mut rs = String::from("// Generated by build.rs from the txt!/txtc! literals in src/ (the text pack).\n");
+    let mut rs = String::from(
+        "// Generated by build.rs from the txt!/txtc! literals in src/ (the text pack).\n",
+    );
     rs.push_str("/// A text in the text pack, by its literal: its number (UPD-22).\n#[allow(unused_macros)]\nmacro_rules! txt {\n");
     for (k, l) in lits.iter().enumerate() {
         writeln!(rs, "    (\"{}\") => {{ $crate::text::Txt({k}) }};", l.raw).unwrap();
@@ -163,7 +200,14 @@ fn texts() {
     rs.push_str("}\n/// A text's number as two characters, for a table string (`concat!`): `text::code`.\n#[allow(unused_macros)]\nmacro_rules! txtc {\n");
     for (k, l) in lits.iter().enumerate() {
         // a control character, then one of 0x20-0x5F: never a `|`, so a table string's fields still split
-        writeln!(rs, "    (\"{}\") => {{ \"\\u{{{:x}}}\\u{{{:x}}}\" }};", l.raw, 1 + (k >> 6), 0x20 + (k & 0x3F)).unwrap();
+        writeln!(
+            rs,
+            "    (\"{}\") => {{ \"\\u{{{:x}}}\\u{{{:x}}}\" }};",
+            l.raw,
+            1 + (k >> 6),
+            0x20 + (k & 0x3F)
+        )
+        .unwrap();
     }
     rs.push_str("    ($t:tt) => { compile_error!(\"txtc!: a string literal\") };\n}\n");
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());

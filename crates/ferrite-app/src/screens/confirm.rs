@@ -4,16 +4,16 @@
 //! then hold # for 3 s. Other screens ask with [`ask`] (the browser's delete, the zones list, tone search's "TX
 //! too?").
 
-use crate::hints;
-use crate::text::Txt;
 use super::forms::para;
 use super::nav::Dest;
 use super::shared::*;
 use super::{Cx, Hints, View};
 use crate::chan::{ChanWrite, ChannelStore, ZoneId};
 use crate::data::Op;
+use crate::hints;
 use crate::keys::{KeyEvent, Press};
 use crate::slot::{chan_label, tone_text};
+use crate::text::Txt;
 use crate::{App, Screen, Slot, MENU_TIMEOUT_MS};
 use ferrite_core::keys::Key;
 use ferrite_core::msg::{RadioCmd, SLOTS};
@@ -75,7 +75,11 @@ pub const RESET_HOLD_MS: u32 = 3000;
 /// Opens the confirm for `ask`, remembering the screen it came from for BACK.
 pub fn ask(app: &mut App, ask: Ask) {
     app.open(Dest::Confirm);
-    app.screen = Screen::Confirm(Confirm { ask, boot: false, since: 0 });
+    app.screen = Screen::Confirm(Confirm {
+        ask,
+        boot: false,
+        since: 0,
+    });
 }
 
 /// Title, what goes, what stays (PIN-7: what will be cleared and what is kept; the last two in the text pack, UPD-22).
@@ -131,7 +135,12 @@ impl View for Confirm {
     fn key(self, app: &mut App, e: KeyEvent, store: &impl ChannelStore) {
         match (e.key, e.press) {
             (Key::Menu, Press::Short) => match self.ask {
-                Ask::Reset { armed: false } => app.screen = Screen::Confirm(Confirm { ask: Ask::Reset { armed: true }, ..self }),
+                Ask::Reset { armed: false } => {
+                    app.screen = Screen::Confirm(Confirm {
+                        ask: Ask::Reset { armed: true },
+                        ..self
+                    })
+                }
                 Ask::Reset { armed: true } => {}
                 Ask::DeleteChannel(num) => {
                     app.delete_channel(num, store); // slots to VFO, no longer home (CHAN-18)
@@ -159,11 +168,18 @@ impl View for Confirm {
                     let d = store.data();
                     let name = d.preset(i).map(|p| p.name);
                     if d.request(Op::DeletePreset(i)) {
-                        app.show_toast(b"Deleted", name.as_ref().map_or(b"".as_slice(), |n| n.as_bytes()), false);
+                        app.show_toast(
+                            b"Deleted",
+                            name.as_ref().map_or(b"".as_slice(), |n| n.as_bytes()),
+                            false,
+                        );
                     }
                     app.back();
                     if let Screen::ScanLists(s) = app.screen {
-                        app.screen = Screen::ScanLists(super::scanlists::ScanLists { cur: Default::default(), ..s });
+                        app.screen = Screen::ScanLists(super::scanlists::ScanLists {
+                            cur: Default::default(),
+                            ..s
+                        });
                     }
                 }
                 Ask::ClearSkips => {
@@ -171,7 +187,10 @@ impl View for Confirm {
                     app.toast_t(b"Skip list", txt!("cleared"));
                     app.back();
                     if let Screen::ScanLists(s) = app.screen {
-                        app.screen = Screen::ScanLists(super::scanlists::ScanLists { cur: Default::default(), ..s });
+                        app.screen = Screen::ScanLists(super::scanlists::ScanLists {
+                            cur: Default::default(),
+                            ..s
+                        });
                     }
                 }
                 Ask::ClearRecent => {
@@ -179,7 +198,9 @@ impl View for Confirm {
                     app.toast_t(b"Recent list", txt!("cleared"));
                     app.back();
                     if let Screen::Recall(_) = app.screen {
-                        app.screen = Screen::Recall(super::recall::Recall { cur: Default::default() });
+                        app.screen = Screen::Recall(super::recall::Recall {
+                            cur: Default::default(),
+                        });
                     }
                 }
                 // TSRCH-16 (the tone hint), as tone search asks (TSRCH-4): TX too, loaded on a channel.
@@ -205,13 +226,19 @@ impl View for Confirm {
                 super::probe::applied(app, app.active, b"RX tone set");
             }
             // TSRCH-16, TSRCH-9: on a channel # saves the RX tone just set into its record.
-            (Key::Hash, Press::Short) if matches!(self.ask, Ask::ToneTx(_)) && app.slot(app.active).on_channel() => {
+            (Key::Hash, Press::Short)
+                if matches!(self.ask, Ask::ToneTx(_)) && app.slot(app.active).on_channel() =>
+            {
                 app.save_channel(app.active, None);
                 app.back();
                 app.toast_t(b"Tone saved", txt!("in the channel"));
             }
             (Key::Exit, Press::Short) if self.ask == (Ask::Reset { armed: true }) => {
-                app.screen = Screen::Confirm(Confirm { ask: Ask::Reset { armed: false }, since: 0, ..self })
+                app.screen = Screen::Confirm(Confirm {
+                    ask: Ask::Reset { armed: false },
+                    since: 0,
+                    ..self
+                })
             }
             (Key::Exit, Press::Short) => app.back(),
             _ => {}
@@ -221,7 +248,10 @@ impl View for Confirm {
     /// The armed reset counts # held from its key down, not from the long press.
     fn raw(self, app: &mut App, key: Option<Key>, _: Option<u8>, down: bool) {
         if self.ask == (Ask::Reset { armed: true }) && key == Some(Key::Hash) {
-            app.screen = Screen::Confirm(Confirm { since: if down { app.now.max(1) } else { 0 }, ..self });
+            app.screen = Screen::Confirm(Confirm {
+                since: if down { app.now.max(1) } else { 0 },
+                ..self
+            });
         }
     }
 
@@ -235,13 +265,18 @@ impl View for Confirm {
     fn render(self, app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         let (mut title, goes, kept, _) = words(self.ask);
         if self.since != 0 {
-            title = ["Resetting in 3 s", "Resetting in 2 s", "Resetting in 1 s"][(app.now.wrapping_sub(self.since) / 1000).min(2) as usize];
+            title = ["Resetting in 3 s", "Resetting in 2 s", "Resetting in 1 s"]
+                [(app.now.wrapping_sub(self.since) / 1000).min(2) as usize];
         }
         // What it names: the channel (the one to delete, or the active slot's for the copy), the zone, the tone.
         let mut what = Buf::<40>::new();
         let chan = match self.ask {
             Ask::DeleteChannel(n) => Some(n),
-            Ask::CopyToVfo => app.slot(app.active).ch.filter(|_| app.slot(app.active).on_channel()).map(|c| c.num),
+            Ask::CopyToVfo => app
+                .slot(app.active)
+                .ch
+                .filter(|_| app.slot(app.active).on_channel())
+                .map(|c| c.num),
             _ => None,
         };
         match self.ask {
@@ -267,7 +302,13 @@ impl View for Confirm {
                 what.set(cx.store.zone_label(z, b"?", b"?").as_bytes());
                 let _ = ufmt::uwrite!(what, " \u{b7} {} channels", cx.store.zone_len(z));
             }
-            Ask::DeletePreset(i) => what.set(cx.store.data().preset(i).map_or(Buf::<12>::new(), |p| p.name).as_bytes()),
+            Ask::DeletePreset(i) => what.set(
+                cx.store
+                    .data()
+                    .preset(i)
+                    .map_or(Buf::<12>::new(), |p| p.name)
+                    .as_bytes(),
+            ),
             Ask::ToneTx(t) => {
                 let mut b = Buf::<16>::new();
                 tone_text(t, &mut b);
@@ -277,21 +318,84 @@ impl View for Confirm {
         }
         if app.dirty(R_TOP, Mix::new().h(&self.ask).h(&what).h(&title).get()) {
             lcd.fill(0, 21, 240, 279, BG);
-            let col = if matches!(self.ask, Ask::ToneTx(_) | Ask::CopyToVfo) { TEXT } else { AMBER };
-            w::field(lcd, 12, 216, 36, 54, 50, title.as_bytes(), &w::st(&UI_12B, col, BG, Align::Left));
+            let col = if matches!(self.ask, Ask::ToneTx(_) | Ask::CopyToVfo) {
+                TEXT
+            } else {
+                AMBER
+            };
+            w::field(
+                lcd,
+                12,
+                216,
+                36,
+                54,
+                50,
+                title.as_bytes(),
+                &w::st(&UI_12B, col, BG, Align::Left),
+            );
             let mut y = 64;
             if !what.is_empty() {
                 lcd.fill_r(8, y, 224, 30, 2, SURFACE);
-                w::field(lcd, 16, 208, y + 6, y + 24, y + 20, what.as_bytes(), const { &w::st(&UI_12B, TEXT, SURFACE, Align::Left) });
+                w::field(
+                    lcd,
+                    16,
+                    208,
+                    y + 6,
+                    y + 24,
+                    y + 20,
+                    what.as_bytes(),
+                    const { &w::st(&UI_12B, TEXT, SURFACE, Align::Left) },
+                );
                 y += 40;
             }
             if let Some(goes) = goes {
-                w::field(lcd, 12, 216, y, y + 17, y + 13, b"Goes", const { &w::st(&UI_12B, SUB, BG, Align::Left) });
-                y += 18 + 17 * para(lcd, 12, y + 18, 216, 4, 17, crate::text::load(goes).as_bytes(), &UI_12, TEXT, BG);
+                w::field(
+                    lcd,
+                    12,
+                    216,
+                    y,
+                    y + 17,
+                    y + 13,
+                    b"Goes",
+                    const { &w::st(&UI_12B, SUB, BG, Align::Left) },
+                );
+                y += 18
+                    + 17 * para(
+                        lcd,
+                        12,
+                        y + 18,
+                        216,
+                        4,
+                        17,
+                        crate::text::load(goes).as_bytes(),
+                        &UI_12,
+                        TEXT,
+                        BG,
+                    );
                 y += 8;
             }
-            w::field(lcd, 12, 216, y, y + 17, y + 13, b"Kept", const { &w::st(&UI_12B, SUB, BG, Align::Left) });
-            para(lcd, 12, y + 18, 216, 4, 17, crate::text::load(kept).as_bytes(), &UI_12, TEXT, BG);
+            w::field(
+                lcd,
+                12,
+                216,
+                y,
+                y + 17,
+                y + 13,
+                b"Kept",
+                const { &w::st(&UI_12B, SUB, BG, Align::Left) },
+            );
+            para(
+                lcd,
+                12,
+                y + 18,
+                216,
+                4,
+                17,
+                crate::text::load(kept).as_bytes(),
+                &UI_12,
+                TEXT,
+                BG,
+            );
         }
     }
 
@@ -304,7 +408,9 @@ impl View for Confirm {
             };
         }
         match words(self.ask).3 {
-            "Reset" if self.ask == (Ask::Reset { armed: true }) => hints!("Hold #" "Reset", "BACK" "Cancel"),
+            "Reset" if self.ask == (Ask::Reset { armed: true }) => {
+                hints!("Hold #" "Reset", "BACK" "Cancel")
+            }
             "Reset" => hints!("OK" "Next", "BACK" "Cancel"),
             "Set" => hints!("OK" "Set", "BACK" "Cancel"),
             "Copy" => hints!("OK" "Copy", "BACK" "Cancel"),
@@ -336,7 +442,10 @@ pub(crate) fn reset_all(app: &mut App, store: &impl ChannelStore) {
 /// Every setting back to its default, the PIN with them (PIN-4); channels, calibration and the SSB patch are
 /// not touched here (PIN-8).
 pub(crate) fn reset_settings(app: &mut App) {
-    *app.set = crate::settings::Settings { setup_done: app.set.setup_done, ..crate::settings::Settings::DEFAULT };
+    *app.set = crate::settings::Settings {
+        setup_done: app.set.setup_done,
+        ..crate::settings::Settings::DEFAULT
+    };
     (app.watch, app.watch_on) = (1, 1);
     app.bsave = 1;
     app.recent = [None; 3];

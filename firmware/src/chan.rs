@@ -3,15 +3,15 @@
 //! their next pass, but a few use `try_send` and let the message go, where a late one would be no use (keys and knob
 //! steps from the input sampler, decoded pager pages, SAME alerts).
 
+use crate::ring::Ring;
+use core::sync::atomic::{AtomicBool, AtomicI16, AtomicU16, AtomicU32, AtomicU8};
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex as M;
 use embassy_sync::channel::Channel;
 use embassy_sync::signal::Signal;
 use embassy_sync::watch::Watch;
-use crate::ring::Ring;
-use core::sync::atomic::{AtomicBool, AtomicI16, AtomicU16, AtomicU32, AtomicU8};
 #[cfg(feature = "bench")]
 use ferrite_core::msg::{DebugAns, DebugReq};
-use ferrite_core::msg::{GGA_MAX, DspCmd, GpsFix, GpsSky, LiveAll, RadioCmd, SameDecoded};
+use ferrite_core::msg::{DspCmd, GpsFix, GpsSky, LiveAll, RadioCmd, SameDecoded, GGA_MAX};
 
 pub static RADIO: Channel<M, RadioCmd, 8> = Channel::new();
 pub static DSP: Channel<M, DspCmd, 4> = Channel::new();
@@ -35,6 +35,17 @@ pub static INPUT: Channel<M, Input, 16> = Channel::new();
 /// Two deep: a second header (SAME repeats each three times) waits while the first is shown.
 pub static ALERTS: Channel<M, SameDecoded, 2> = Channel::new();
 
+/// SONDE-1 (local build): RS41 frames the modem heard, to the UI task (one deep: a frame a second, read each turn).
+pub static SONDES: Channel<M, ferrite_core::sonde::Raw, 1> = Channel::new();
+
+/// SONDE-5: what the modem did since the page opened (the Sondes page shows them): syncs found, frames done.
+pub static SONDE_SYNCS: AtomicU16 = AtomicU16::new(0);
+pub static SONDE_DONES: AtomicU16 = AtomicU16::new(0);
+/// SONDE-7: frames the audio decoder found (the DSP task's).
+pub static SONDE_AUDIO: AtomicU16 = AtomicU16::new(0);
+/// SAT-SSTV (local build): the DSP task heard a picture's leader on a satellite's downlink (the UI opens SSTV).
+pub static SSTV_LEADER: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
 /// The Radio task's snapshot of all three slots (one copy, 308 B: the UI keeps its own).
 pub static LIVE: Watch<M, LiveAll, 2> = Watch::new();
 
@@ -42,7 +53,13 @@ pub static LIVE: Watch<M, LiveAll, 2> = Watch::new();
 /// SPI flash) for the Radio task: the PA curves (None when blank or implausible: transmit locked, CAL-5, CAL-6)
 /// and the battery gauge (PWR-20).
 #[cfg(feature = "tx")]
-pub static TX_CAL: Signal<M, (Option<ferrite_core::txcal::TxCal>, ferrite_core::txcal::Gauge)> = Signal::new();
+pub static TX_CAL: Signal<
+    M,
+    (
+        Option<ferrite_core::txcal::TxCal>,
+        ferrite_core::txcal::Gauge,
+    ),
+> = Signal::new();
 /// SQL-1: the calibration's squelch tables, read at boot in every build (the UI task), for the Radio task.
 pub static SQ_CAL: Signal<M, ferrite_core::sqcal::SqCal> = Signal::new();
 /// GPS (manual chapter 28): the latest fix for the UI and the APRS task (and one spare reader), and the
@@ -79,7 +96,11 @@ pub static ACCESSORY: AtomicU8 = AtomicU8::new(ferrite_core::acc::CHANGING); // 
 /// TERM-30: the GPS module's last GGA sentence as received (from `$` to the checksum) and when (ms since boot): the
 /// GPS task writes it, the terminal's `gps` reads it. 88 B.
 pub static GGA: embassy_sync::blocking_mutex::Mutex<M, core::cell::RefCell<GgaCopy>> =
-    embassy_sync::blocking_mutex::Mutex::new(core::cell::RefCell::new(GgaCopy { data: [0; GGA_MAX], n: 0, at_ms: 0 }));
+    embassy_sync::blocking_mutex::Mutex::new(core::cell::RefCell::new(GgaCopy {
+        data: [0; GGA_MAX],
+        n: 0,
+        at_ms: 0,
+    }));
 
 /// TERM-36: a CASIC sentence for the GPS task to send (`$PCAS<id>,<arg>` and the quiet flag, already passed by
 /// `ferrite_core::gpspower::casic_refused`), from the UI task's terminal; and the GPS task's answer, which the UI task
@@ -116,7 +137,10 @@ pub static AUDIO_SRC: AtomicU16 = AtomicU16::new(0x00FF);
 
 /// The Radio task: what is heard now, into [`AUDIO_SRC`] (`ferrite_core::rxaudio::source`).
 pub fn heard_now(open: [bool; 3], bcast: Option<u8>, hf: bool) {
-    AUDIO_SRC.store(ferrite_core::rxaudio::source(open, bcast, hf), core::sync::atomic::Ordering::Relaxed);
+    AUDIO_SRC.store(
+        ferrite_core::rxaudio::source(open, bcast, hf),
+        core::sync::atomic::Ordering::Relaxed,
+    );
 }
 
 /// Runs `f`, which writes into `TERM_OUT`, with [`TERM_OUT_LOCK`] held (thread-mode writers only).

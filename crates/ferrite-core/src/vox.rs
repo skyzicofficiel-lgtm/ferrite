@@ -93,7 +93,11 @@ pub struct Vox {
 
 impl Vox {
     pub const fn new() -> Self {
-        Vox { on: false, last: 0, free_at: 0 }
+        Vox {
+            on: false,
+            last: 0,
+            free_at: 0,
+        }
     }
 
     /// One PA0 conversion (12-bit, as read) at `now` (ms since boot). `level` 1-9, or 0 for VOX off; `tail_ms`
@@ -101,7 +105,10 @@ impl Vox {
     /// [`HOLD_MS`] after. Returns whether speech is on, the tail included.
     pub fn step(&mut self, raw12: u16, level: u8, tail_ms: u32, blocked: bool, now: u32) -> bool {
         if blocked {
-            *self = Vox { free_at: now.wrapping_add(HOLD_MS), ..Vox::new() };
+            *self = Vox {
+                free_at: now.wrapping_add(HOLD_MS),
+                ..Vox::new()
+            };
             return false;
         }
         if level == 0 || now < BOOT_HOLD_MS || (now.wrapping_sub(self.free_at) as i32) < 0 {
@@ -110,7 +117,11 @@ impl Vox {
         }
         let mic = reading(raw12);
         let t = threshold(level);
-        let above = if self.on { mic + HYSTERESIS >= t } else { mic >= t };
+        let above = if self.on {
+            mic + HYSTERESIS >= t
+        } else {
+            mic >= t
+        };
         if above {
             (self.on, self.last) = (true, now);
         } else if self.on && now.wrapping_sub(self.last) >= tail_ms {
@@ -155,11 +166,21 @@ impl MicCapture {
         for &v in s {
             (min, max, sum) = (min.min(v), max.max(v), sum + v as u32);
         }
-        let mean = if s.is_empty() { 0 } else { (sum / s.len() as u32) as u16 };
+        let mean = if s.is_empty() {
+            0
+        } else {
+            (sum / s.len() as u32) as u16
+        };
         let band = max.saturating_sub(min) / 8;
         let (mut crossings, mut side) = (0u16, None);
         for &v in s {
-            let now = if v > mean + band { Some(true) } else if v + band < mean { Some(false) } else { side };
+            let now = if v > mean + band {
+                Some(true)
+            } else if v + band < mean {
+                Some(false)
+            } else {
+                side
+            };
             if side.is_some() && now != side {
                 crossings += 1;
             }
@@ -170,12 +191,22 @@ impl MicCapture {
             *f = (v >> 4) as u8;
         }
         let rails = s.iter().filter(|&&v| crate::rxlevel::at_rail(v)).count() as u16;
-        MicCapture { min: if s.is_empty() { 0 } else { min }, max, mean, crossings, us, first, rails }
+        MicCapture {
+            min: if s.is_empty() { 0 } else { min },
+            max,
+            mean,
+            crossings,
+            us,
+            first,
+            rails,
+        }
     }
 
     /// The frequency the crossings would mean for raw audio (two per cycle), Hz.
     pub fn hz(&self) -> u32 {
-        (self.crossings as u32 * 500_000).checked_div(self.us).unwrap_or(0)
+        (self.crossings as u32 * 500_000)
+            .checked_div(self.us)
+            .unwrap_or(0)
     }
 }
 
@@ -186,13 +217,19 @@ mod tests {
     /// TERM-32: a 1 kHz sine at 8 kHz gives two crossings a cycle (about 1000 Hz); a steady level, none.
     #[test]
     fn mic_capture_tells_audio_from_a_level() {
-        let sine: [u16; 256] = core::array::from_fn(|i| (2048.0 + 600.0 * (i as f64 * core::f64::consts::TAU / 8.0 + 0.3).sin()) as u16);
+        let sine: [u16; 256] = core::array::from_fn(|i| {
+            (2048.0 + 600.0 * (i as f64 * core::f64::consts::TAU / 8.0 + 0.3).sin()) as u16
+        });
         let c = MicCapture::from_samples(&sine, 32_000);
         assert!((970..=1010).contains(&c.hz()), "{}", c.hz()); // the first crossing has no side before it
         assert!(c.min < 1500 && c.max > 2600 && c.mean.abs_diff(2048) < 20);
         let level: [u16; 256] = core::array::from_fn(|i| 300 + (i % 3) as u16);
         let c = MicCapture::from_samples(&level, 32_000);
-        assert!(c.crossings <= 2 * 3 && c.hz() < 100, "noise of a few counts mustn't read as a tone: {:?}", c);
+        assert!(
+            c.crossings <= 2 * 3 && c.hz() < 100,
+            "noise of a few counts mustn't read as a tone: {:?}",
+            c
+        );
         assert_eq!(MicCapture::from_samples(&[], 0).hz(), 0);
     }
 
@@ -214,7 +251,10 @@ mod tests {
         assert!(!v.step(t - 1, 5, 2000, false, 6000), "below the threshold");
         assert!(v.step(t, 5, 2000, false, 6100), "at the threshold");
         assert!(v.on(), "as the last step said");
-        assert!(v.step(t - (HYSTERESIS << 4), 5, 2000, false, 6200), "hysteresis holds it");
+        assert!(
+            v.step(t - (HYSTERESIS << 4), 5, 2000, false, 6200),
+            "hysteresis holds it"
+        );
         assert!(v.step(0, 5, 2000, false, 8100), "the tail");
         assert!(!v.step(0, 5, 2000, false, 8200), "2 s below: off");
         assert!(!v.on());
@@ -227,8 +267,14 @@ mod tests {
         assert!(!v.step(500, 0, 2000, false, 9000), "VOX off");
         assert!(!v.step(500, 1, 2000, false, 4999), "within 5 s of boot");
         assert!(v.step(500, 1, 2000, false, 9000));
-        assert!(!v.step(500, 1, 2000, true, 9100), "the slot receives: speech drops at once");
-        assert!(!v.step(500, 1, 2000, false, 9100 + HOLD_MS - 1), "stock's 1.5 s hold after the audio");
+        assert!(
+            !v.step(500, 1, 2000, true, 9100),
+            "the slot receives: speech drops at once"
+        );
+        assert!(
+            !v.step(500, 1, 2000, false, 9100 + HOLD_MS - 1),
+            "stock's 1.5 s hold after the audio"
+        );
         assert!(v.step(500, 1, 2000, false, 9100 + HOLD_MS));
     }
 
@@ -240,23 +286,44 @@ mod tests {
         assert_eq!(reading(799), 49);
         assert_eq!(reading(0xFFF), 255);
         let mut v = Vox::new();
-        assert!(!v.step(48, 1, 2000, false, 9000), "a decaying envelope (48 raw = 3) is not speech");
-        assert!(!v.step(335, 1, 2000, false, 9020), "335 raw = 20: below level 1's 21");
+        assert!(
+            !v.step(48, 1, 2000, false, 9000),
+            "a decaying envelope (48 raw = 3) is not speech"
+        );
+        assert!(
+            !v.step(335, 1, 2000, false, 9020),
+            "335 raw = 20: below level 1's 21"
+        );
         assert!(v.step(336, 1, 2000, false, 9040), "336 raw = 21: level 1");
         let mut v = Vox::new();
-        assert!(!v.step(799, 5, 2000, false, 9000), "the whistle (49) is below level 5's 61");
+        assert!(
+            !v.step(799, 5, 2000, false, 9000),
+            "the whistle (49) is below level 5's 61"
+        );
     }
 
     /// VOX-15.2, VOX-15.4 (issue #642): a key-up on the speaker mic uses Speaker mic gain, its own setting (default 9,
     /// the old Mic gain + 1 at Mic gain's default 8), and the radio's own mic Mic gain, each whatever the other is.
     #[test]
     fn speaker_mic_has_its_own_gain() {
-        assert_eq!(key_up_gain(8, SPK_DEFAULT, true), 9, "the default: as Mic gain + 1 was");
+        assert_eq!(
+            key_up_gain(8, SPK_DEFAULT, true),
+            9,
+            "the default: as Mic gain + 1 was"
+        );
         assert_eq!(key_up_gain(8, SPK_DEFAULT, false), 8);
         assert_eq!(key_up_gain(3, 12, true), 12, "not tied to Mic gain");
         assert_eq!(key_up_gain(12, 2, true), 2, "nor capped by it");
-        assert_eq!(key_up_gain(5, 12, false), 5, "the radio's mic keeps Mic gain");
-        assert_eq!((key_up_gain(0, 0, true), key_up_gain(200, 200, false)), (1, MIC_MAX), "clamped");
+        assert_eq!(
+            key_up_gain(5, 12, false),
+            5,
+            "the radio's mic keeps Mic gain"
+        );
+        assert_eq!(
+            (key_up_gain(0, 0, true), key_up_gain(200, 200, false)),
+            (1, MIC_MAX),
+            "clamped"
+        );
         assert_eq!(mic_regs(SPK_DEFAULT), (0x3F, PRE_STOCK));
         assert_eq!(mic_regs(12), (0x3F, 42));
         assert_eq!(mic_regs(5), (mic_reg(5), PRE_STOCK));
@@ -266,8 +333,14 @@ mod tests {
     /// stock's 34; out of range clamps.
     #[test]
     fn mic_gain_past_9_is_the_pre_emphasis_gain() {
-        assert_eq!((1..=MIC_MAX).map(pre_gain).collect::<std::vec::Vec<_>>(), [34, 34, 34, 34, 34, 34, 34, 34, 34, 37, 39, 42]);
-        assert_eq!((mic_regs(10), mic_regs(11), mic_regs(12)), ((0x3F, 37), (0x3F, 39), (0x3F, 42)));
+        assert_eq!(
+            (1..=MIC_MAX).map(pre_gain).collect::<std::vec::Vec<_>>(),
+            [34, 34, 34, 34, 34, 34, 34, 34, 34, 37, 39, 42]
+        );
+        assert_eq!(
+            (mic_regs(10), mic_regs(11), mic_regs(12)),
+            ((0x3F, 37), (0x3F, 39), (0x3F, 42))
+        );
         assert_eq!((mic_regs(0), mic_regs(200)), ((0x17, 34), (0x3F, 42)));
     }
 
@@ -275,7 +348,13 @@ mod tests {
     fn mic_gain_to_reg_7d() {
         assert_eq!((mic_reg(1), mic_reg(5), mic_reg(9)), (0x17, 0x2B, 0x3F));
         assert_eq!((mic_reg(0), mic_reg(12)), (0x17, 0x3F), "clamped to 1-9");
-        assert!(mic_reg(5).abs_diff(0x2D) <= 2, "5 within a dB of stock's Mid");
-        assert!(mic_reg(8) < 0x3F && mic_reg(9) == 0x3F, "9 the field's top, over stock's High (0x37 on the bench radios)");
+        assert!(
+            mic_reg(5).abs_diff(0x2D) <= 2,
+            "5 within a dB of stock's Mid"
+        );
+        assert!(
+            mic_reg(8) < 0x3F && mic_reg(9) == 0x3F,
+            "9 the field's top, over stock's High (0x37 on the bench radios)"
+        );
     }
 }

@@ -217,7 +217,11 @@ impl crate::screens::shared::MixIn for Dest {
 impl Dest {
     /// OK on a setting: tones have their own picker (A6), everything else the value editor (A5).
     pub fn value(item: Item) -> Dest {
-        if item == Item::Tones { Dest::Tones } else { Dest::Value(item) }
+        if item == Item::Tones {
+            Dest::Tones
+        } else {
+            Dest::Value(item)
+        }
     }
 
     /// Name, manual chapter and inventory ID (`docs/screens.md`).
@@ -339,14 +343,80 @@ impl Dest {
 pub const ALL: [Dest; 74] = {
     use Dest::*;
     [
-        Entry(1), ChannelEdit, Value(Item::Squelch), Tones, Text(super::text::TextFor::Callsign), PositionEntry, SaveChannel, AddRepeater, RangePreset,
-        ZoneEdit, LocationCodes, DtmfDialer, DtmfMemories, Permit, Compose, QuickMessages, Contacts, Pin, Confirm, ExtendTx, Setup, ShortcutMap,
-        Transmit, TxRefused, Emergency, Scan, BandScope, HfMode, ToneSearch, Counter, Alert,
-        Crossband, Squelch, EventLog, EventDetail, AprsHeard, AprsStation, AprsSent, AprsMessages, AprsMessage,
-        Browse, Zones, RangePresets, SkipList, Waypoints, WaypointGo, GpsPosition, HfRecent, Quick,
-        Advanced, Group(5), Sub(9, 1), Status, About, Calibration, KeyTest, AdvSquelch, SsbConfirm, SsbPatch,
-        LinkStatus, WriteProgress, PowerOff, EmptyBattery, Mailbox,
-        Group(1), Sub(4, 2), Value(Item::Power), FinishUpdate, Satellites, AutoReply, Sstv, Acars, AprsTraffic, SmartBeacon,
+        Entry(1),
+        ChannelEdit,
+        Value(Item::Squelch),
+        Tones,
+        Text(super::text::TextFor::Callsign),
+        PositionEntry,
+        SaveChannel,
+        AddRepeater,
+        RangePreset,
+        ZoneEdit,
+        LocationCodes,
+        DtmfDialer,
+        DtmfMemories,
+        Permit,
+        Compose,
+        QuickMessages,
+        Contacts,
+        Pin,
+        Confirm,
+        ExtendTx,
+        Setup,
+        ShortcutMap,
+        Transmit,
+        TxRefused,
+        Emergency,
+        Scan,
+        BandScope,
+        HfMode,
+        ToneSearch,
+        Counter,
+        Alert,
+        Crossband,
+        Squelch,
+        EventLog,
+        EventDetail,
+        AprsHeard,
+        AprsStation,
+        AprsSent,
+        AprsMessages,
+        AprsMessage,
+        Browse,
+        Zones,
+        RangePresets,
+        SkipList,
+        Waypoints,
+        WaypointGo,
+        GpsPosition,
+        HfRecent,
+        Quick,
+        Advanced,
+        Group(5),
+        Sub(9, 1),
+        Status,
+        About,
+        Calibration,
+        KeyTest,
+        AdvSquelch,
+        SsbConfirm,
+        SsbPatch,
+        LinkStatus,
+        WriteProgress,
+        PowerOff,
+        EmptyBattery,
+        Mailbox,
+        Group(1),
+        Sub(4, 2),
+        Value(Item::Power),
+        FinishUpdate,
+        Satellites,
+        AutoReply,
+        Sstv,
+        Acars,
+        AprsTraffic,
+        SmartBeacon,
     ]
 };
 
@@ -367,8 +437,8 @@ pub const MENU0: [(&[u8], Dest); 61] = [
     (&[3, 4], Dest::Crossband),
     (&[3, 5], Dest::ToneSearch),
     (&[3, 6], Dest::Satellites), // SAT-1
-    (&[3, 7], Dest::Sstv), // SSTV-1
-    (&[3, 8], Dest::Acars), // ACARS-1
+    (&[3, 7], Dest::Sstv),       // SSTV-1
+    (&[3, 8], Dest::Acars),      // ACARS-1
     (&[4, 1], Dest::EventLog),
     (&[4, 2], Dest::Sub(4, 2)),
     (&[4, 2, 1], Dest::Pages), // DEC-22
@@ -386,7 +456,7 @@ pub const MENU0: [(&[u8], Dest); 61] = [
     (&[6, 7], Dest::Waypoints),
     (&[6, 9], Dest::PositionEntry),
     (&[5, 5, 5], Dest::PositionEntry), // APRS-31: the same fixed position
-    (&[7, 1], Dest::Sub(7, 1)), // DISP-18.2: Theme and the Colour theme's colour
+    (&[7, 1], Dest::Sub(7, 1)),        // DISP-18.2: Theme and the Colour theme's colour
     (&[7, 3], Dest::Sub(7, 3)),
     (&[7, 4], Dest::Sub(7, 4)),
     (&[7, 5], Dest::Sub(7, 5)),
@@ -430,26 +500,53 @@ pub fn enter(dest: Dest, app: &mut App) -> Screen {
     use super::info::{Info, Page};
     use super::link::{Link, LinkPage};
     match dest {
-        Dest::Entry(d) => Screen::Entry(entry::Entry::new(if on_ch { entry::EntryFor::Channel } else { entry::EntryFor::Vfo }, Some(d))),
+        Dest::Entry(d) => Screen::Entry(entry::Entry::new(
+            if on_ch {
+                entry::EntryFor::Channel
+            } else {
+                entry::EntryFor::Vfo
+            },
+            Some(d),
+        )),
         Dest::ChannelEdit if on_ch => Screen::ChEdit(chedit::ChEdit { cell: 0 }),
         Dest::ChannelEdit | Dest::SaveChannel => Screen::Save(save::Save::new(false)),
         Dest::AddRepeater => Screen::Save(save::Save::new(true)),
         Dest::Value(item) => Screen::Value(value::Value::new(item, app)),
         Dest::Tones => Screen::Tones(tones::Tones::new(app)),
         Dest::Text(to) => Screen::Text(text::Text::new(to)),
-        Dest::Confirm => Screen::Confirm(confirm::Confirm { ask: confirm::Ask::Reset { armed: false }, boot: false, since: 0 }),
+        Dest::Confirm => Screen::Confirm(confirm::Confirm {
+            ask: confirm::Ask::Reset { armed: false },
+            boot: false,
+            since: 0,
+        }),
         Dest::ShortcutMap => Screen::Shortcut(shortcut::Shortcut { sel: 0 }),
         Dest::Quick => Screen::Quick(Quick { row: 0 }),
-        Dest::Advanced => Screen::Advanced(Advanced { row: 0, from_quick: false }),
-        Dest::Status => Screen::Status(Status { row: 0, from_menu: false }),
+        Dest::Advanced => Screen::Advanced(Advanced {
+            row: 0,
+            from_quick: false,
+        }),
+        Dest::Status => Screen::Status(Status {
+            row: 0,
+            from_menu: false,
+        }),
         // Group B, radio activity.
-        Dest::Transmit => Screen::Transmit(transmit::Transmit { slot: a, dial: false }),
+        Dest::Transmit => Screen::Transmit(transmit::Transmit {
+            slot: a,
+            dial: false,
+        }),
         Dest::TxRefused => {
             let why = transmit::refusal(app, a).unwrap_or(ferrite_core::txplan::Refusal::OutOfBand);
             Screen::TxRefused(transmit::TxRefused { why, slot: a })
         }
-        Dest::Emergency => Screen::Emergency(transmit::Emergency { slot: a, aprs: false }),
-        Dest::Scan => Screen::Scan(scan::Scan { slot: a, list: false, sel: 0 }),
+        Dest::Emergency => Screen::Emergency(transmit::Emergency {
+            slot: a,
+            aprs: false,
+        }),
+        Dest::Scan => Screen::Scan(scan::Scan {
+            slot: a,
+            list: false,
+            sel: 0,
+        }),
         Dest::BandScope => scope::open(app),
         Dest::ToneSearch => probe::open_tone(app),
         Dest::Counter => probe::open_counter(app),
@@ -458,47 +555,104 @@ pub fn enter(dest: Dest, app: &mut App) -> Screen {
         // Group C: lists and data
         Dest::EventLog => Screen::Log(super::log::Log::new()),
         Dest::Pages => Screen::Log(super::log::Log::pages()), // DEC-22: the log on its pager filter
-        Dest::EventDetail => Screen::Log(super::log::Log { detail: true, ..super::log::Log::new() }),
-        Dest::AprsHeard => Screen::Aprs(super::aprs::Aprs { cur: Default::default(), station: false, call: 0 }),
-        Dest::AprsStation => Screen::Aprs(super::aprs::Aprs { cur: Default::default(), station: true, call: 0 }),
-        Dest::AprsSent => Screen::AprsSent(super::aprs::Sent { cur: Default::default() }),
-        Dest::AprsTraffic => Screen::AprsTraffic(super::aprs::Traffic { cur: Default::default(), at: None }),
-        Dest::AprsMessages => Screen::Msgs(super::msgs::Msgs { cur: Default::default(), open: false }),
-        Dest::AprsMessage => Screen::Msgs(super::msgs::Msgs { cur: Default::default(), open: true }),
+        Dest::EventDetail => Screen::Log(super::log::Log {
+            detail: true,
+            ..super::log::Log::new()
+        }),
+        Dest::AprsHeard => Screen::Aprs(super::aprs::Aprs {
+            cur: Default::default(),
+            station: false,
+            call: 0,
+        }),
+        Dest::AprsStation => Screen::Aprs(super::aprs::Aprs {
+            cur: Default::default(),
+            station: true,
+            call: 0,
+        }),
+        Dest::AprsSent => Screen::AprsSent(super::aprs::Sent {
+            cur: Default::default(),
+        }),
+        Dest::AprsTraffic => Screen::AprsTraffic(super::aprs::Traffic {
+            cur: Default::default(),
+            at: None,
+        }),
+        Dest::AprsMessages => Screen::Msgs(super::msgs::Msgs {
+            cur: Default::default(),
+            open: false,
+        }),
+        Dest::AprsMessage => Screen::Msgs(super::msgs::Msgs {
+            cur: Default::default(),
+            open: true,
+        }),
         Dest::Compose => {
             app.text.clear(); // the keys of a predicted word (TEXT-2)
             Screen::Compose(super::msgs::Compose::new())
         }
-        Dest::QuickMessages => Screen::QuickMsgs(super::msgs::QuickMsgs { cur: Default::default() }),
-        Dest::Contacts => Screen::Contacts(super::contacts::Contacts { cur: Default::default() }),
+        Dest::QuickMessages => Screen::QuickMsgs(super::msgs::QuickMsgs {
+            cur: Default::default(),
+        }),
+        Dest::Contacts => Screen::Contacts(super::contacts::Contacts {
+            cur: Default::default(),
+        }),
         Dest::GpsPosition => Screen::Gps(super::gps::Gps::new(super::gps::Page::Position)),
         Dest::Waypoints => Screen::Gps(super::gps::Gps::new(super::gps::Page::Waypoints)),
         Dest::WaypointGo => Screen::Gps(super::gps::Gps::new(super::gps::Page::Go)),
         Dest::Browse => Screen::Browse(super::browse::Browse::new()),
         Dest::Zones => Screen::Zones(super::zones::Zones::new()),
-        Dest::ZoneEdit => Screen::Zones(super::zones::Zones { mode: 2, ..super::zones::Zones::new() }),
-        Dest::RangePresets => Screen::ScanLists(super::scanlists::ScanLists::new(super::scanlists::Page::Presets)),
-        Dest::RangePreset => Screen::ScanLists(super::scanlists::ScanLists::new(super::scanlists::Page::Edit(0))),
-        Dest::SkipList => Screen::ScanLists(super::scanlists::ScanLists::new(super::scanlists::Page::Skips)),
-        Dest::HfRecent => Screen::Recall(super::recall::Recall { cur: Default::default() }),
+        Dest::ZoneEdit => Screen::Zones(super::zones::Zones {
+            mode: 2,
+            ..super::zones::Zones::new()
+        }),
+        Dest::RangePresets => Screen::ScanLists(super::scanlists::ScanLists::new(
+            super::scanlists::Page::Presets,
+        )),
+        Dest::RangePreset => Screen::ScanLists(super::scanlists::ScanLists::new(
+            super::scanlists::Page::Edit(0),
+        )),
+        Dest::SkipList => Screen::ScanLists(super::scanlists::ScanLists::new(
+            super::scanlists::Page::Skips,
+        )),
+        Dest::HfRecent => Screen::Recall(super::recall::Recall {
+            cur: Default::default(),
+        }),
         // D: system and modes
         // A group opened to a setting (the Status page, a shortcut) is on row 1; plain menu navigation brings
         // back the remembered row afterwards ([`super::groups::restore_row`], MENU-24).
-        Dest::Group(g) => Screen::Group(super::groups::Group { g: g.clamp(1, 9), sub: 0, row: 0 }),
+        Dest::Group(g) => Screen::Group(super::groups::Group {
+            g: g.clamp(1, 9),
+            sub: 0,
+            row: 0,
+        }),
         Dest::Sub(g, m) => Screen::Group(super::groups::Group { g, sub: m, row: 0 }),
         Dest::Setup => Screen::Setup(super::setup::Setup::new(false)),
         Dest::ExtendTx => Screen::ExtendTx(super::setup::ExtendTx),
         Dest::Pin if app.locked() => Screen::Pin(super::pin::Pin::unlock()),
         Dest::Pin => Screen::Pin(super::pin::Pin::change(app)), // 0 9 3 3 Change PIN
         Dest::About => Screen::Info(Info { page: Page::About }),
-        Dest::Calibration => Screen::Info(Info { page: Page::Calibration }),
-        Dest::AdvSquelch => Screen::Info(Info { page: Page::AdvSquelch }),
-        Dest::SsbPatch => Screen::Info(Info { page: Page::SsbPatch }),
-        Dest::SsbConfirm => Screen::Info(Info { page: Page::SsbConfirm }),
-        Dest::PowerOff => Screen::Info(Info { page: Page::PowerOff }),
-        Dest::EmptyBattery => Screen::Info(Info { page: Page::EmptyBattery }),
-        Dest::Mailbox => Screen::Info(Info { page: Page::Mailbox }),
-        Dest::FinishUpdate => Screen::Info(Info { page: Page::FinishUpdate }),
+        Dest::Calibration => Screen::Info(Info {
+            page: Page::Calibration,
+        }),
+        Dest::AdvSquelch => Screen::Info(Info {
+            page: Page::AdvSquelch,
+        }),
+        Dest::SsbPatch => Screen::Info(Info {
+            page: Page::SsbPatch,
+        }),
+        Dest::SsbConfirm => Screen::Info(Info {
+            page: Page::SsbConfirm,
+        }),
+        Dest::PowerOff => Screen::Info(Info {
+            page: Page::PowerOff,
+        }),
+        Dest::EmptyBattery => Screen::Info(Info {
+            page: Page::EmptyBattery,
+        }),
+        Dest::Mailbox => Screen::Info(Info {
+            page: Page::Mailbox,
+        }),
+        Dest::FinishUpdate => Screen::Info(Info {
+            page: Page::FinishUpdate,
+        }),
         Dest::KeyTest => Screen::KeyTest(super::keytest::KeyTest::new()),
         Dest::PositionEntry => Screen::PosEntry(super::posentry::PosEntry::new()),
         Dest::LocationCodes => Screen::SameCodes(super::samecodes::SameCodes::new()),
@@ -513,6 +667,7 @@ pub fn enter(dest: Dest, app: &mut App) -> Screen {
         Dest::Satellites => sat::open(app),
         Dest::Sstv => super::sstv::open(app),
         Dest::Acars => super::acars::open(app),
+        Dest::Decode => Screen::Decode(Default::default()),
         Dest::Alert => Screen::Alert(super::alert::Alert { silenced: false }),
         // Every destination has its own screen now; a new one shows the placeholder until it is built.
         #[allow(unreachable_patterns)]
@@ -524,14 +679,19 @@ pub fn enter(dest: Dest, app: &mut App) -> Screen {
 /// KEY-3). No page during the hold: a popup in the middle names what ran.
 pub fn hold_digit(app: &mut App, d: u8, store: &impl ChannelStore) {
     // home is stateless: a shortcut that opens a screen changes the variant
-    let (before, prev) = (core::mem::discriminant(&app.screen), app.toast.map(|t| t.until));
+    let (before, prev) = (
+        core::mem::discriminant(&app.screen),
+        app.toast.map(|t| t.until),
+    );
     shortcut(app, d, store);
     // A popup in the middle names what ran: a toggle's own toast (with its new value) or an error moves there;
     // a shortcut that opens a screen gets just its name.
     match app.toast.filter(|t| !t.center && Some(t.until) != prev) {
         Some(t) => app.show_popup(t.head.as_bytes(), t.body.as_bytes()),
         // a confirm (hold 9's "Copy to VFO?", KEY-23) names itself: no popup over its title
-        None if core::mem::discriminant(&app.screen) != before && !matches!(app.screen, Screen::Confirm(_)) => {
+        None if core::mem::discriminant(&app.screen) != before
+            && !matches!(app.screen, Screen::Confirm(_)) =>
+        {
             app.show_popup(super::shortcut::name(app, d).as_bytes(), b"")
         }
         None => {}
@@ -558,9 +718,17 @@ pub fn shortcut(app: &mut App, d: u8, store: &impl ChannelStore) {
         3 => app.open(Dest::Value(Item::Squelch)),
         4 => {
             // WATCH-7: off, or back on as the set it was (A+B or A+B+C)
-            let v = if app.watch == 0 { app.watch_on.clamp(1, 2) } else { 0 };
+            let v = if app.watch == 0 {
+                app.watch_on.clamp(1, 2)
+            } else {
+                0
+            };
             app.change(Item::Watch, v as i32 - app.watch as i32);
-            app.show_toast(b"Watch", [b"off" as &[u8], b"A+B", b"A+B+C"][v as usize], false);
+            app.show_toast(
+                b"Watch",
+                [b"off" as &[u8], b"A+B", b"A+B+C"][v as usize],
+                false,
+            );
         }
         5 => app.open(Dest::Tones),
         6 => cycle(app, Item::Step), // VFO only (VFO-8): on a channel the toast says so
@@ -577,7 +745,10 @@ pub fn shortcut(app: &mut App, d: u8, store: &impl ChannelStore) {
 /// Hold 8 (VFO-26): the offset amount typed, from empty (its Now row shows the slot's).
 pub(crate) fn offset_amount(app: &mut App) {
     app.open(Dest::Entry(0));
-    app.screen = Screen::Entry(super::entry::Entry::new(super::entry::EntryFor::OffsetAmount, None));
+    app.screen = Screen::Entry(super::entry::Entry::new(
+        super::entry::EntryFor::OffsetAmount,
+        None,
+    ));
 }
 
 /// Hold 0: the active slot to the home channel, in channel mode, from VFO or any zone (CHAN-19, CHAN-20).

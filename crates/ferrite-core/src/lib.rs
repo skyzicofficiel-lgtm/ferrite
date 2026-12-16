@@ -14,29 +14,24 @@ pub mod acars;
 pub mod acarsrx;
 pub mod acc;
 pub mod airlines;
-pub mod hangmark;
-pub mod inplace;
 pub mod audio;
 pub mod audioout;
 pub mod battery;
-pub mod flashstats;
 pub mod chipid;
 pub mod chipown;
 pub mod clocktree;
 pub mod cmdq;
-pub mod screenpwm;
-pub mod sha256;
-pub mod ssb;
-pub mod strtab;
-pub mod stuck;
 pub mod dcs;
 pub mod decoders;
 pub mod dtmfrx;
+pub mod flashstats;
+pub mod freq;
 #[cfg(feature = "bench")]
 pub mod fskbench;
-pub mod freq;
 pub mod gps;
 pub mod gpspower;
+pub mod hangmark;
+pub mod inplace;
 pub mod keys;
 pub mod layout;
 pub mod lease;
@@ -51,26 +46,33 @@ pub mod mcutemp;
 pub mod memmap;
 pub mod msg;
 pub mod name;
-pub mod part;
 pub mod pagerrx;
+pub mod part;
 pub mod path;
 pub mod rawaudio;
-pub mod rxmeter;
-#[cfg(feature = "bench")]
-pub mod synthfsk;
-pub mod threadloop;
 pub mod reader;
 pub mod restore;
 pub mod rxaudio;
 pub mod rxlevel;
+pub mod rxmeter;
 pub mod rxsleep;
 pub mod same;
 pub mod same_rx;
 pub mod sat;
 pub mod scan;
+pub mod screenpwm;
 pub mod settle;
+pub mod sha256;
 pub mod softsq;
+pub mod sonde;
+pub mod ssb;
 pub mod sstv;
+pub mod sstv_watch;
+pub mod strtab;
+pub mod stuck;
+#[cfg(feature = "bench")]
+pub mod synthfsk;
+pub mod threadloop;
 /// The SSTV codec, for the App and the firmware.
 pub use usstv;
 pub mod aprssq;
@@ -112,7 +114,11 @@ pub static BUILD_FIXED: core::sync::atomic::AtomicBool = core::sync::atomic::Ato
 
 /// The build ID to show (SELF-5).
 pub fn build() -> &'static str {
-    if BUILD_FIXED.load(core::sync::atomic::Ordering::Relaxed) { "0000000" } else { BUILD }
+    if BUILD_FIXED.load(core::sync::atomic::Ordering::Relaxed) {
+        "0000000"
+    } else {
+        BUILD
+    }
 }
 
 #[cfg(test)]

@@ -26,7 +26,11 @@ pub struct Decode {
 
 impl Decode {
     pub const fn new() -> Self {
-        Decode { same: None, pager: None, dtmf: None }
+        Decode {
+            same: None,
+            pager: None,
+            dtmf: None,
+        }
     }
 
     /// One turn of the UI task's loop.
@@ -40,7 +44,11 @@ impl Decode {
             self.dtmf = Some(dtmf);
         }
         // DEC-23: the pager is the Radio task's now, on slot C's chip modem, at 0 4 2 5's speed
-        let pager = if app.pager_wanted(live) { app.pager_baud() } else { 0 };
+        let pager = if app.pager_wanted(live) {
+            app.pager_baud()
+        } else {
+            0
+        };
         if self.pager != Some(pager) && RADIO.try_send(RadioCmd::Pager(pager)).is_ok() {
             self.pager = Some(pager);
         }
@@ -75,7 +83,20 @@ impl Decode {
         app.same_alert(&a.header, a.slot, a.freq);
         if app.settings().same_on() {
             let name = ferrite_core::same::event_name(&a.header.event).unwrap_or("Alert");
-            store.log(&Event { part: 0, src: Src::Same, ago_s: 0, freq: a.freq, slot: a.slot, unread: true, id: 0, x: 0, y: 0, pos: None, name: Buf::from(name.as_bytes()), text: Buf::from(&a.header.event[..]) });
+            store.log(&Event {
+                part: 0,
+                src: Src::Same,
+                ago_s: 0,
+                freq: a.freq,
+                slot: a.slot,
+                unread: true,
+                id: 0,
+                x: 0,
+                y: 0,
+                pos: None,
+                name: Buf::from(name.as_bytes()),
+                text: Buf::from(&a.header.event[..]),
+            });
         }
     }
 }

@@ -90,7 +90,9 @@ pub fn mark_radio(step: u8) {
 #[inline(always)]
 pub fn mark_irq(e: u8) -> u8 {
     // SAFETY: as in `mark`.
-    let was = unsafe { read_volatile((addr_of!(HERE) as *const u8).add(4 + ferrite_core::hangmark::IRQ)) };
+    let was = unsafe {
+        read_volatile((addr_of!(HERE) as *const u8).add(4 + ferrite_core::hangmark::IRQ))
+    };
     mark(ferrite_core::hangmark::IRQ, e);
     was
 }
@@ -108,7 +110,12 @@ fn read() -> Option<(u32, u32)> {
 
 fn write(pc: u32, n: u32) {
     // SAFETY: as in `read`.
-    unsafe { write_volatile(addr_of_mut!(REC) as *mut [u32; 4], [MAGIC, pc, n, check(pc, n)]) }
+    unsafe {
+        write_volatile(
+            addr_of_mut!(REC) as *mut [u32; 4],
+            [MAGIC, pc, n, check(pc, n)],
+        )
+    }
 }
 
 /// SAFE-8.4: where this start's hang was, if it was one and the record survived.
@@ -132,6 +139,8 @@ pub fn at_start(cause: u32) -> bool {
     let (pc, n) = match rec {
         // the fault path's own reset
         Some((pc, n)) if pc != 0 && cause & RESET_WDT == 0 => (pc, n),
+        // a hang the sentinel saw stuck (HANG-WHERE: its PC, the low bit set), then the watchdog ran out
+        Some((pc, n)) if cause & RESET_WDT != 0 && pc & 1 == 1 && pc > HANG => (pc, n + 1),
         // a hang: the watchdog ran out
         _ if cause & RESET_WDT != 0 => (HANG, rec.map_or(0, |(_, n)| n) + 1),
         // an ordinary start (power, the updater's reset, `reboot`): no restart, the count from before kept
@@ -154,6 +163,13 @@ pub fn at_start(cause: u32) -> bool {
         IN_A_ROW.store(n, Relaxed);
     }
     n < MAX_IN_A_ROW || pc == 0
+}
+
+/// HANG-WHERE (local build): the thread loop is stuck at `pc` (the low bit set), noted for the watchdog's reset to
+/// report; None: it turned again, the note taken back. The count is left as it is; nothing restarts here.
+pub fn hang_note(pc: Option<u32>) {
+    let n = read().map_or(0, |(_, n)| n);
+    write(pc.map_or(0, |p| p | 1), n);
 }
 
 /// A minute of running: the count back to 0.

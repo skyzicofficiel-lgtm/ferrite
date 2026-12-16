@@ -48,7 +48,19 @@ impl<N: Nor> Flash<N> {
     #[inline(always)]
     pub(crate) unsafe fn init(p: *mut Self, nor: N) {
         // SAFETY: the caller's.
-        unsafe { ferrite_core::init_fields!(p, Flash { nor: RefCell::new(nor), redirect: Cell::new(None), scratch: Cell::new(0), pending: Cell::new(None), pend: RefCell::new([0xFF; PEND_MAX]), stale: Cell::new(u128::MAX) }) }
+        unsafe {
+            ferrite_core::init_fields!(
+                p,
+                Flash {
+                    nor: RefCell::new(nor),
+                    redirect: Cell::new(None),
+                    scratch: Cell::new(0),
+                    pending: Cell::new(None),
+                    pend: RefCell::new([0xFF; PEND_MAX]),
+                    stale: Cell::new(u128::MAX)
+                }
+            )
+        }
     }
 
     pub fn into_inner(self) -> N {
@@ -62,7 +74,9 @@ impl<N: Nor> Flash<N> {
     /// What a reader should see at `addr` (`buf` stays inside one sector).
     pub fn read(&self, addr: u32, buf: &mut [u8]) -> Result {
         match self.redirect.get() {
-            Some((s, Some(from))) if (s..s + SECTOR).contains(&addr) => self.raw_read(from + addr - s, buf)?,
+            Some((s, Some(from))) if (s..s + SECTOR).contains(&addr) => {
+                self.raw_read(from + addr - s, buf)?
+            }
             Some((s, None)) if (s..s + SECTOR).contains(&addr) => buf.fill(0xFF),
             _ => self.raw_read(addr, buf)?,
         }
@@ -81,7 +95,9 @@ impl<N: Nor> Flash<N> {
     /// The bytes in the chip, unless the chip is in use right now (false then, or when the read fails): the SPI
     /// parts' reads (decision 335), which come from drawing code and must never panic on a borrow.
     pub fn try_read(&self, addr: u32, buf: &mut [u8]) -> bool {
-        self.nor.try_borrow_mut().is_ok_and(|mut n| n.read(addr, buf).is_ok())
+        self.nor
+            .try_borrow_mut()
+            .is_ok_and(|mut n| n.read(addr, buf).is_ok())
     }
 
     /// The bytes in the chip.
@@ -311,7 +327,10 @@ mod wait_tests {
         assert_eq!(block(f.erase(SCRATCH_RING.start)), Err(NorError));
         assert!(f.nor().polls > WAIT_MAX && f.nor().polls <= WAIT_MAX + 2);
         let f = Flash::new(Stuck { polls: 0 });
-        assert_eq!(block(f.program(SCRATCH_RING.start, &[0u8; 16])), Err(NorError));
+        assert_eq!(
+            block(f.program(SCRATCH_RING.start, &[0u8; 16])),
+            Err(NorError)
+        );
     }
 
     /// A chip that takes every command and does nothing: programs and erases report done, the bytes don't change
@@ -343,10 +362,22 @@ mod wait_tests {
     #[test]
     fn writes_that_dont_take_fail() {
         let f = Flash::new(Deaf { held: 0xFF });
-        assert_eq!(block(f.program(SCRATCH_RING.start, &[0x12; 300])), Err(NorError), "a program that didn't take");
+        assert_eq!(
+            block(f.program(SCRATCH_RING.start, &[0x12; 300])),
+            Err(NorError),
+            "a program that didn't take"
+        );
         let f = Flash::new(Deaf { held: 0x00 });
-        assert_eq!(block(f.erase(SCRATCH_RING.start)), Ok(()), "the erase says done");
-        assert_eq!(block(f.program(SCRATCH_RING.start, &[0x12; 16])), Err(NorError), "the program after it fails");
+        assert_eq!(
+            block(f.erase(SCRATCH_RING.start)),
+            Ok(()),
+            "the erase says done"
+        );
+        assert_eq!(
+            block(f.program(SCRATCH_RING.start, &[0x12; 16])),
+            Err(NorError),
+            "the program after it fails"
+        );
     }
 
     /// SAFE-1.4: a write starting mid-page, on a chip that keeps it, reads back and passes.
@@ -354,7 +385,11 @@ mod wait_tests {
     fn a_mid_page_write_reads_back() {
         let f = Flash::new(crate::sim::SimFlash::new());
         let a = SCRATCH_RING.start + 200;
-        assert_eq!(block(f.program(a, &[0x5A; 100])), Ok(()), "crosses a page boundary");
+        assert_eq!(
+            block(f.program(a, &[0x5A; 100])),
+            Ok(()),
+            "crosses a page boundary"
+        );
         let mut b = [0u8; 100];
         f.raw_read(a, &mut b).unwrap();
         assert_eq!(b, [0x5A; 100]);
@@ -428,18 +463,30 @@ mod read_tests {
         let s = CHANNELS.start;
         let mut chip = SimFlash::new();
         chip.mem[s as usize..s as usize + 64].fill(0x12);
-        let f = Flash::new(Late { f: chip, erase: None, polls: 0 });
+        let f = Flash::new(Late {
+            f: chip,
+            erase: None,
+            polls: 0,
+        });
         let mut seen_at_pause = 0;
         let mut look = || {
             let (mut seen, mut raw) = ([0u8; 16], [0u8; 16]);
             f.read(s + 8, &mut seen).unwrap();
             f.raw_read(s + 8, &mut raw).unwrap();
-            assert_eq!((seen, raw), ([0xFF; 16], [0x12; 16]), "the reader sees it erased, the chip not yet");
+            assert_eq!(
+                (seen, raw),
+                ([0xFF; 16], [0x12; 16]),
+                "the reader sees it erased, the chip not yet"
+            );
             seen_at_pause += 1;
         };
         let p: *mut (dyn FnMut() + '_) = &mut look;
         // SAFETY: cleared before `look` ends
-        HOOK.with(|h| h.set(Some(unsafe { core::mem::transmute::<*mut (dyn FnMut() + '_), *mut (dyn FnMut() + 'static)>(p) })));
+        HOOK.with(|h| {
+            h.set(Some(unsafe {
+                core::mem::transmute::<*mut (dyn FnMut() + '_), *mut (dyn FnMut() + 'static)>(p)
+            }))
+        });
         f.erase_blanked(s).unwrap();
         HOOK.with(|h| h.set(None));
         assert!(seen_at_pause >= 2);

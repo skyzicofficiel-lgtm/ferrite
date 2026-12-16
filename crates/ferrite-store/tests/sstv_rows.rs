@@ -107,7 +107,15 @@ struct Run {
 fn picture(r: &Run, pass: u32) -> (Vec<u16>, u32) {
     NOW.with(|n| n.set(0));
     ERASE_END.with(|e| e.set(0));
-    let st: Store = FlashStore::mount(Slow { f: SimFlash::new(), busy_until: 0, program_us: r.program_us, erase_us: r.erase_us }, NoData);
+    let st: Store = FlashStore::mount(
+        Slow {
+            f: SimFlash::new(),
+            busy_until: 0,
+            program_us: r.program_us,
+            erase_us: r.erase_us,
+        },
+        NoData,
+    );
     let a = app();
     st.set_deferred(true);
     let slot = 1;
@@ -125,7 +133,10 @@ fn picture(r: &Run, pass: u32) -> (Vec<u16>, u32) {
         }
         while next < rows.len() && t0 + rows[next].0 <= now() {
             let y = rows[next].1;
-            if !st.data().picture_row(sstv::row_addr(slot, y), &row_bytes(y, pass)) {
+            if !st
+                .data()
+                .picture_row(sstv::row_addr(slot, y), &row_bytes(y, pass))
+            {
                 refused.push(y);
             }
             next += 1;
@@ -136,7 +147,11 @@ fn picture(r: &Run, pass: u32) -> (Vec<u16>, u32) {
     };
     let p: *mut (dyn FnMut() + '_) = &mut ui;
     // SAFETY: the closure outlives every use: cleared below before it goes
-    UI.with(|u| u.set(Some(unsafe { std::mem::transmute::<*mut (dyn FnMut() + '_), *mut (dyn FnMut() + 'static)>(p) })));
+    UI.with(|u| {
+        u.set(Some(unsafe {
+            std::mem::transmute::<*mut (dyn FnMut() + '_), *mut (dyn FnMut() + 'static)>(p)
+        }))
+    });
     let end = t0 + rows.last().unwrap().0 + 1_000_000;
     while now() < end {
         // the UI task's turn, then the store's work (one job), as the main loop does
@@ -175,7 +190,13 @@ fn robot36_rows_survive_the_slowest_save() {
         for ui_waits_erase in [false, true] {
             for (k, phase) in (0..300_000).step_by(10_000).enumerate() {
                 // a save every 1.21 s, drifting against the pairs (faster than the radio's 2 s, PWR-26.14); one in six or so erases
-                let r = Run { program_us, erase_us, save_at: phase, save_every: 1_210_000, ui_waits_erase };
+                let r = Run {
+                    program_us,
+                    erase_us,
+                    save_at: phase,
+                    save_every: 1_210_000,
+                    ui_waits_erase,
+                };
                 let (refused, e) = picture(&r, k as u32);
                 erasing += e;
                 assert!(refused.is_empty(), "{erase_us} us erase, phase {phase} us, waits {ui_waits_erase}: rows {refused:?} refused");

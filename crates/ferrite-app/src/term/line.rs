@@ -21,7 +21,10 @@ fn cmd_trim(s: &[u8]) -> &[u8] {
 
 /// "0.8.0" from "v0.8.0".
 fn version() -> &'static [u8] {
-    ferrite_core::VERSION.strip_prefix('v').unwrap_or(ferrite_core::VERSION).as_bytes()
+    ferrite_core::VERSION
+        .strip_prefix('v')
+        .unwrap_or(ferrite_core::VERSION)
+        .as_bytes()
 }
 
 /// A decoded key.
@@ -60,7 +63,12 @@ pub(super) enum Body {
     List(cmd::List, u16),
     Dump(cmd::DumpPos),
     /// Lines read, applied and refused; `end` 1 when it ended, 2 when it was stopped.
-    Load { line: u16, ok: u16, bad: u16, end: u8 },
+    Load {
+        line: u16,
+        ok: u16,
+        bad: u16,
+        end: u8,
+    },
     /// A debug command waiting on, or printing, the firmware's answers (TERM-21).
     Debug(debug::Job),
 }
@@ -162,7 +170,12 @@ impl Term {
     /// The prompt or a goodbye is waiting for room in the sink, a line waits to run, or the console is streaming:
     /// poll again soon.
     pub fn busy(&self) -> bool {
-        self.open && (self.dirty || self.clear || self.bye || self.pending || matches!(self.con, Con::Start(_) | Con::Run(_)))
+        self.open
+            && (self.dirty
+                || self.clear
+                || self.bye
+                || self.pending
+                || matches!(self.con, Con::Start(_) | Con::Run(_)))
     }
 
     /// It takes another byte now. False while a whole line waits to run (a load waits for the store between
@@ -232,7 +245,14 @@ impl Term {
     }
 
     fn start(&mut self) {
-        *self = Term { cols: self.cols, rows: self.rows, bt: self.bt, pin_need: self.pin_need, open: true, ..Term::new() };
+        *self = Term {
+            cols: self.cols,
+            rows: self.rows,
+            bt: self.bt,
+            pin_need: self.pin_need,
+            open: true,
+            ..Term::new()
+        };
         self.redraw();
     }
 
@@ -240,7 +260,15 @@ impl Term {
 
     /// One byte from the cable, `now` in ms. Call the App's `pop_write` after each byte: a `ch` line writes a
     /// channel.
-    pub fn feed<S: ChannelStore>(&mut self, app: &mut App, b: u8, now: u32, _store: &S, _dev: &Device, _live: &LiveAll) {
+    pub fn feed<S: ChannelStore>(
+        &mut self,
+        app: &mut App,
+        b: u8,
+        now: u32,
+        _store: &S,
+        _dev: &Device,
+        _live: &LiveAll,
+    ) {
         self.byte(app, b, now)
     }
 
@@ -284,7 +312,9 @@ impl Term {
             }
             (Seq::Csi, b'0'..=b'9') => {
                 let i = (self.nn as usize).min(1);
-                self.num[i] = self.num[i].saturating_mul(10).saturating_add((b - b'0') as u16);
+                self.num[i] = self.num[i]
+                    .saturating_mul(10)
+                    .saturating_add((b - b'0') as u16);
                 return;
             }
             (Seq::Csi, b';') => {
@@ -327,8 +357,17 @@ impl Term {
 
     /// A byte of a load (TERM-13): lines, not keys. Ctrl-C stops, Ctrl-D or a line `end` finishes.
     fn load_byte(&mut self, b: u8) {
-        let Con::Run(Body::Load { line, ok, bad, .. }) = self.con else { return };
-        let end = |t: &mut Term, how: u8| t.con = Con::Run(Body::Load { line, ok, bad, end: how });
+        let Con::Run(Body::Load { line, ok, bad, .. }) = self.con else {
+            return;
+        };
+        let end = |t: &mut Term, how: u8| {
+            t.con = Con::Run(Body::Load {
+                line,
+                ok,
+                bad,
+                end: how,
+            })
+        };
         let was_cr = core::mem::replace(&mut self.cr, b == b'\r');
         match b {
             0x03 => end(self, 2),
@@ -359,7 +398,10 @@ impl Term {
         self.dirty = true;
         if self.con != Con::Off {
             // Esc or Ctrl-C stops a list, a dump or a debug command.
-            if matches!((self.con, k), (Con::Start(_) | Con::Run(_), K::Esc | K::CtrlC)) {
+            if matches!(
+                (self.con, k),
+                (Con::Start(_) | Con::Run(_), K::Esc | K::CtrlC)
+            ) {
                 self.con = Con::Stop;
             }
             return;
@@ -408,7 +450,15 @@ impl Term {
     /// Sends what is waiting while the sink has room: the goodbye, a command's answer, the console's lines, the
     /// prompt.
     #[inline(never)] // its own stack frame, not the caller's for its whole run (SBAR-23)
-    pub fn poll<S: ChannelStore>(&mut self, app: &mut App, store: &S, dev: &Device, live: &LiveAll, now: u32, out: &mut impl Sink) {
+    pub fn poll<S: ChannelStore>(
+        &mut self,
+        app: &mut App,
+        store: &S,
+        dev: &Device,
+        live: &LiveAll,
+        now: u32,
+        out: &mut impl Sink,
+    ) {
         self.now = now;
         if self.esc == Seq::Started && now.wrapping_sub(self.esc_at) >= ESC_MS {
             self.esc = Seq::None;
@@ -423,11 +473,16 @@ impl Term {
             }
             out.put(b"\x1b[0m\r\n");
             out.put("Ferrite terminal closed. Press Enter to open it again.\r\n".as_bytes());
-            *self = Term { cols: self.cols, rows: self.rows, ..Term::new() };
+            *self = Term {
+                cols: self.cols,
+                rows: self.rows,
+                ..Term::new()
+            };
             return;
         }
         // A whole line: run it once the store has taken the last one's writes (TERM-13 never drops a line).
-        if self.pending && !app.write_pending() && !store.data().busy() && out.room() >= 2 * ROW_MAX {
+        if self.pending && !app.write_pending() && !store.data().busy() && out.room() >= 2 * ROW_MAX
+        {
             self.pending = false;
             self.exec(app, store, dev, out);
         }
@@ -438,16 +493,32 @@ impl Term {
     }
 
     /// Runs the line in the buffer: a typed command, or a load's next line (its result and the count go out).
-    fn exec<S: ChannelStore>(&mut self, app: &mut App, store: &S, dev: &Device, out: &mut impl Sink) {
+    fn exec<S: ChannelStore>(
+        &mut self,
+        app: &mut App,
+        store: &S,
+        dev: &Device,
+        out: &mut impl Sink,
+    ) {
         let n = self.clen as usize;
         self.clen = if self.con == Con::Off { self.clen } else { 0 };
-        if let Con::Run(Body::Load { mut line, mut ok, mut bad, end }) = self.con {
+        if let Con::Run(Body::Load {
+            mut line,
+            mut ok,
+            mut bad,
+            end,
+        }) = self.con
+        {
             line += 1;
             let r = if core::mem::take(&mut self.lost) {
                 self.long = false;
-                Err(cmd::Msg::from("bytes lost on the way: send slower (XON/XOFF, or a delay per line)".as_bytes()))
+                Err(cmd::Msg::from(
+                    "bytes lost on the way: send slower (XON/XOFF, or a delay per line)".as_bytes(),
+                ))
             } else if core::mem::take(&mut self.long) {
-                Err(cmd::Msg::from("too long: 255 characters at most".as_bytes()))
+                Err(cmd::Msg::from(
+                    "too long: 255 characters at most".as_bytes(),
+                ))
             } else if let Some(p) = self.sat.as_mut() {
                 cmd::sat_line(store, p, &self.cbuf[..n])
             } else {
@@ -467,7 +538,13 @@ impl Term {
             }
             self.con = Con::Run(Body::Load { line, ok, bad, end });
             let mut l = Buf::<64>::new();
-            put!(l, "\r\x1b[K  {} lines read: {} applied, {} refused", line, ok, bad);
+            put!(
+                l,
+                "\r\x1b[K  {} lines read: {} applied, {} refused",
+                line,
+                ok,
+                bad
+            );
             out.put(l.as_bytes());
             return;
         }
@@ -475,13 +552,21 @@ impl Term {
             Ok(cmd::Done::Nothing) => return,
             Ok(cmd::Done::Said(m)) | Err(m) => m,
             Ok(cmd::Done::List(l)) => return self.con = Con::Start(Body::List(l, 0)),
-            Ok(cmd::Done::Dump) => return self.con = Con::Start(Body::Dump(cmd::DumpPos::default())),
+            Ok(cmd::Done::Dump) => {
+                return self.con = Con::Start(Body::Dump(cmd::DumpPos::default()))
+            }
             Ok(cmd::Done::Debug(j)) => return self.con = Con::Start(Body::Debug(j)),
             Ok(d @ (cmd::Done::Load | cmd::Done::SatPaste)) => {
                 // The buffer takes the load's lines from here: the command that started it is gone.
-                (self.clen, self.clast, self.cr, self.long, self.lost) = (0, 0, false, false, false);
+                (self.clen, self.clast, self.cr, self.long, self.lost) =
+                    (0, 0, false, false, false);
                 self.sat = matches!(d, cmd::Done::SatPaste).then(cmd::SatPaste::default);
-                return self.con = Con::Start(Body::Load { line: 0, ok: 0, bad: 0, end: 0 });
+                return self.con = Con::Start(Body::Load {
+                    line: 0,
+                    ok: 0,
+                    bad: 0,
+                    end: 0,
+                });
             }
         };
         out.put(b"\r\x1b[K  ");
@@ -492,7 +577,14 @@ impl Term {
     }
 
     /// The console: lines while the sink has room; then the prompt again.
-    fn console<S: ChannelStore>(&mut self, app: &mut App, store: &S, dev: &Device, live: &LiveAll, out: &mut impl Sink) {
+    fn console<S: ChannelStore>(
+        &mut self,
+        app: &mut App,
+        store: &S,
+        dev: &Device,
+        live: &LiveAll,
+        out: &mut impl Sink,
+    ) {
         const LINE_ROOM: usize = 300;
         match self.con {
             Con::Off => {}
@@ -514,7 +606,14 @@ impl Term {
                     let mut l = cmd::Line::new();
                     let how = if end == 2 { "Stopped" } else { "Done" };
                     self.sat = None;
-                    put!(l, "\r\x1b[K  {}: {} lines read, {} applied, {} refused.\r\n", how, line, ok, bad);
+                    put!(
+                        l,
+                        "\r\x1b[K  {}: {} lines read, {} applied, {} refused.\r\n",
+                        how,
+                        line,
+                        ok,
+                        bad
+                    );
                     out.put(l.as_bytes());
                     self.done();
                 }
@@ -567,7 +666,10 @@ impl Term {
             }
             out.put(b"\x1b[0m\r\nFerrite ");
             out.put(version());
-            out.put(" terminal: type a command and Enter (help lists them); Ctrl-C leaves.\r\n".as_bytes());
+            out.put(
+                " terminal: type a command and Enter (help lists them); Ctrl-C leaves.\r\n"
+                    .as_bytes(),
+            );
             self.clear = false;
         }
         if !self.dirty || out.room() < ROW_MAX {

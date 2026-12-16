@@ -61,9 +61,23 @@ const TABLE_END: i32 = 298;
 impl App {
     /// Label + value row `i` (region R_ROW + i) from y, drawn when what it shows changed. Returns where the next
     /// row starts.
-    pub(crate) fn kv(&mut self, lcd: &mut impl Panel, i: usize, y: i32, h: i32, st: &KvStyle, label: &[u8], value: &[u8], c: u16, sel: bool) -> i32 {
+    pub(crate) fn kv(
+        &mut self,
+        lcd: &mut impl Panel,
+        i: usize,
+        y: i32,
+        h: i32,
+        st: &KvStyle,
+        label: &[u8],
+        value: &[u8],
+        c: u16,
+        sel: bool,
+    ) -> i32 {
         let h = w::kv_h(st, value, h);
-        if self.dirty(R_ROW + i, Mix::new().h(&label).h(&value).h(&c).h(&sel).h(&y).get()) {
+        if self.dirty(
+            R_ROW + i,
+            Mix::new().h(&label).h(&value).h(&c).h(&sel).h(&y).get(),
+        ) {
             w::kv(lcd, y, h, st, label, value, c, sel, self.cue());
         }
         y + h
@@ -72,13 +86,35 @@ impl App {
     /// The rows (bits by row index) a wrapping table draws on one line so it ends above the hint bar: the two-line
     /// rows from the last one up, until it fits (DISP-31, ferrite#575).
     #[inline(never)]
-    fn table_one_line<C>(&self, t: &Table<C>, live: &LiveAll, dev: &Device, x: &C, top: usize, shown: usize) -> u32 {
+    fn table_one_line<C>(
+        &self,
+        t: &Table<C>,
+        live: &LiveAll,
+        dev: &Device,
+        x: &C,
+        top: usize,
+        shown: usize,
+    ) -> u32 {
         let mut b = Buf::<40>::new();
         let mut hs = [0i32; 32];
         let mut end = t.y as i32;
-        for (i, (_, f)) in t.rows.iter().enumerate().skip(top).take(shown.min(32 - top.min(32))) {
+        for (i, (_, f)) in t
+            .rows
+            .iter()
+            .enumerate()
+            .skip(top)
+            .take(shown.min(32 - top.min(32)))
+        {
             b.clear();
-            f(&Ctx { app: self, live, dev, x }, &mut b);
+            f(
+                &Ctx {
+                    app: self,
+                    live,
+                    dev,
+                    x,
+                },
+                &mut b,
+            );
             hs[i] = w::kv_h(&t.style, b.as_bytes(), t.h as i32);
             end += hs[i];
         }
@@ -96,13 +132,25 @@ impl App {
     }
 
     /// Draws a table's rows, row `sel` selected; returns where the next row would start.
-    pub(crate) fn table<C>(&mut self, lcd: &mut impl Panel, t: &Table<C>, live: &LiveAll, dev: &Device, x: &C, sel: Option<u8>) -> i32 {
+    pub(crate) fn table<C>(
+        &mut self,
+        lcd: &mut impl Panel,
+        t: &Table<C>,
+        live: &LiveAll,
+        dev: &Device,
+        x: &C,
+        sel: Option<u8>,
+    ) -> i32 {
         let mut b = Buf::<40>::new();
         let mut y = t.y as i32;
         // A table with a selection scrolls to keep it in view when its rows don't all fit above the hint bar.
         let n = t.rows.len();
         // (h 0: rows size themselves, and such a table doesn't scroll)
-        let fit = if t.h == 0 { n } else { ((TABLE_END - t.y as i32) / t.h as i32).max(1) as usize };
+        let fit = if t.h == 0 {
+            n
+        } else {
+            ((TABLE_END - t.y as i32) / t.h as i32).max(1) as usize
+        };
         let top = match sel {
             Some(s) if n > fit => (s as usize + 1).saturating_sub(fit).min(n - fit),
             _ => 0,
@@ -111,20 +159,53 @@ impl App {
         // DISP-31 (ferrite#575): nothing past the table's end into the hint bar. The hints aren't drawn again when
         // the next page is shorter, so what crossed into them stayed on screen. Rows that would wrap go on one line
         // (cut to fit), from the last one up, until the table fits; a row that still doesn't fit isn't drawn.
-        let one_line = if t.style.wrap { self.table_one_line(t, live, dev, x, top, shown) } else { 0 };
-        let one = KvStyle { wrap: false, ..t.style };
+        let one_line = if t.style.wrap {
+            self.table_one_line(t, live, dev, x, top, shown)
+        } else {
+            0
+        };
+        let one = KvStyle {
+            wrap: false,
+            ..t.style
+        };
         for (i, (label, f)) in t.rows.iter().enumerate().skip(top).take(shown) {
             b.clear();
-            let c = f(&Ctx { app: self, live, dev, x }, &mut b);
+            let c = f(
+                &Ctx {
+                    app: self,
+                    live,
+                    dev,
+                    x,
+                },
+                &mut b,
+            );
             let (st, h, v) = if i < 32 && one_line & 1 << i != 0 {
-                (&one, 19, w::fit(b.as_bytes(), &ferrite_ui::assets::UI_12, w::kv_value_w(&one, label.as_bytes())))
+                (
+                    &one,
+                    19,
+                    w::fit(
+                        b.as_bytes(),
+                        &ferrite_ui::assets::UI_12,
+                        w::kv_value_w(&one, label.as_bytes()),
+                    ),
+                )
             } else {
                 (&t.style, t.h as i32, b.as_bytes())
             };
             if y + w::kv_h(st, v, h) > TABLE_END {
                 break;
             }
-            y = self.kv(lcd, i - top, y, h, st, label.as_bytes(), v, c, sel == Some(i as u8));
+            y = self.kv(
+                lcd,
+                i - top,
+                y,
+                h,
+                st,
+                label.as_bytes(),
+                v,
+                c,
+                sel == Some(i as u8),
+            );
         }
         // DISP-31: rows that end higher than last time (shorter values, another station) clear what the old ones left
         // below; only on the same screen (a new screen's regions are all forgotten, R_SCROLL among them).
@@ -136,7 +217,16 @@ impl App {
         // DISP-24: rows above or below the page. Each row draws its own part of the cue (w::kv), so a row's
         // change doesn't send the whole cue again: no rows for the cue's hash.
         let more = shown < n;
-        self.scroll_cue(lcd, (0, 0), t.y as i32, y - t.y as i32, more, top as u32, shown as u32, n as u32);
+        self.scroll_cue(
+            lcd,
+            (0, 0),
+            t.y as i32,
+            y - t.y as i32,
+            more,
+            top as u32,
+            shown as u32,
+            n as u32,
+        );
         y
     }
 }
@@ -165,7 +255,11 @@ pub(crate) fn key<C>(app: &mut App, t: &Table<C>, row: u8, e: KeyEvent) -> Act {
                     app.push_back(); // BACK returns to the table
                     app.screen = Screen::Quick(super::quick::Quick { row });
                 }
-                Go::Later => app.show_toast(t.rows[row as usize].0.as_bytes(), b"setting comes next", false),
+                Go::Later => app.show_toast(
+                    t.rows[row as usize].0.as_bytes(),
+                    b"setting comes next",
+                    false,
+                ),
             }
             Act::Opened
         }

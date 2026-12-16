@@ -16,7 +16,10 @@ fn read(addr: u32, buf: &mut [u8]) -> bool {
     buf.fill(0xFF);
     for (at, f) in CHIP.lock().unwrap().iter() {
         for (i, b) in buf.iter_mut().enumerate() {
-            if let Some(&v) = (addr + i as u32).checked_sub(*at).and_then(|o| f.get(o as usize)) {
+            if let Some(&v) = (addr + i as u32)
+                .checked_sub(*at)
+                .and_then(|o| f.get(o as usize))
+            {
                 *b = v;
             }
         }
@@ -26,7 +29,16 @@ fn read(addr: u32, buf: &mut [u8]) -> bool {
 
 /// The name as Single + scope draws it (layouts::single): a 224 px field in NAME_26.
 fn name(fb: &mut FrameBuffer, s: &[u8]) {
-    w::field(fb, 8, 224, 43, 76, 70, w::fit(s, &NAME_26, 224), &w::st(&NAME_26, TEXT, BG, Align::Left));
+    w::field(
+        fb,
+        8,
+        224,
+        43,
+        76,
+        70,
+        w::fit(s, &NAME_26, 224),
+        &w::st(&NAME_26, TEXT, BG, Align::Left),
+    );
 }
 
 #[test]
@@ -35,7 +47,12 @@ fn a_shorter_name_clears_a_longer_one_without_the_part() {
     *CHIP.lock().unwrap() = ferrite_sim::parts::bodies()
         .iter()
         .filter(|(k, _)| *k != part::NAMES)
-        .map(|(k, b)| (k.slot.start, ferrite_sim::parts::file(k, ferrite_core::BUILD, b)))
+        .map(|(k, b)| {
+            (
+                k.slot.start,
+                ferrite_sim::parts::file(k, ferrite_core::BUILD, b),
+            )
+        })
         .collect();
     part::set_reader(read);
     part::mount();
@@ -44,6 +61,9 @@ fn a_shorter_name_clears_a_longer_one_without_the_part() {
     name(&mut fb, b"ISS SSTV 70cmR3");
     name(&mut fb, b"ISS Repeater");
     name(&mut fresh, b"ISS Repeater");
-    let stale = (43..76).flat_map(|y| (0..240).map(move |x| (x, y))).filter(|&(x, y)| fb.at(x, y) != fresh.at(x, y)).count();
+    let stale = (43..76)
+        .flat_map(|y| (0..240).map(move |x| (x, y)))
+        .filter(|&(x, y)| fb.at(x, y) != fresh.at(x, y))
+        .count();
     assert_eq!(stale, 0, "pixels of the longer name left behind");
 }

@@ -97,8 +97,8 @@ pub fn region_row(region: u8) -> u8 {
 
 /// Time zones (0 6 5), in quarter hours: UTC-12 to +14 with the 30 and 45 minute offsets in use.
 pub const TIME_ZONES: [i8; 38] = [
-    -48, -44, -40, -38, -36, -32, -28, -24, -20, -16, -14, -12, -8, -4, 0, 4, 8, 12, 14, 16, 18, 20, 22, 23, 24,
-    26, 28, 32, 35, 36, 38, 40, 42, 44, 48, 51, 52, 56,
+    -48, -44, -40, -38, -36, -32, -28, -24, -20, -16, -14, -12, -8, -4, 0, 4, 8, 12, 14, 16, 18,
+    20, 22, 23, 24, 26, 28, 32, 35, 36, 38, 40, 42, 44, 48, 51, 52, 56,
 ];
 /// UTC until you set it (decided Oct 7, 2026): GPS gives UTC only, so no zone is guessed.
 pub const TZ_DEFAULT: u8 = 14;
@@ -110,36 +110,45 @@ pub const CLOCKS: [&str; 2] = ["24 h", "12 h"];
 pub const AGC_MAX: u8 = 10;
 /// 0 1 3's choices: Off, then every 1 to 5 s (the priority check's period, SCAN).
 pub const SCAN_PRIOS: u8 = 6;
-pub const UNITS: ferrite_core::strtab::List = ferrite_core::strtab::List("Metric\0Imperial\0Nautical\0");
-pub const LAYOUTS: ferrite_core::strtab::List = ferrite_core::strtab::List("Watch\0Single + scope\0Watch + activity\0");
-pub const THEMES: ferrite_core::strtab::List = ferrite_core::strtab::List("Dark\0Daylight\0Night red\0Cyberpunk\0Colour\0");
+pub const UNITS: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("Metric\0Imperial\0Nautical\0");
+pub const LAYOUTS: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("Watch\0Single + scope\0Watch + activity\0");
+pub const THEMES: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("Dark\0Daylight\0Night red\0Cyberpunk\0Colour\0");
 const _: () = assert!(THEMES.len() as u8 == ferrite_ui::theme::COLOR + 1);
 /// 0 7 1 2's choices (DISP-18.2): the Colour theme's colours, in [`ferrite_ui::theme::COLORS`]' order.
-pub const COLORS: ferrite_core::strtab::List = ferrite_core::strtab::List("Phosphor\0Amber\0Aurora\0Ice\0Plasma\0Neon\0Xenon\0Sodium\0Radium\0Ultraviolet\0");
+pub const COLORS: ferrite_core::strtab::List = ferrite_core::strtab::List(
+    "Phosphor\0Amber\0Aurora\0Ice\0Plasma\0Neon\0Xenon\0Sodium\0Radium\0Ultraviolet\0",
+);
 const _: () = assert!(COLORS.len() == ferrite_ui::theme::COLORS.len());
 pub const PIN_MODES: [&str; 3] = ["Off", "At power on", "Power on + unlock"];
 pub const ON_OFF: [&str; 2] = ["Off", "On"];
 /// Power-on message (0 7 3 2): what the logo screen shows under the version (BOOT-9).
-pub const POWER_ON: ferrite_core::strtab::List = ferrite_core::strtab::List("Off\0Callsign\0Text\0");
+pub const POWER_ON: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("Off\0Callsign\0Text\0");
 /// Boot screen (0 7 3 3).
 pub const BOOT_SCREENS: [&str; 2] = ["Logo", "Owner card"];
 /// 0 7 3 4 (VFO-18.3): how the airband's 8.33 kHz channels show: by ICAO channel name, or by frequency.
 pub const AIR_833: [&str; 2] = ["ICAO name", "Frequency"];
 /// The cable port (0 9 2 3, TERM-2): auto picks from the first bytes; the others force one.
-pub const CABLE_PORTS: ferrite_core::strtab::List = ferrite_core::strtab::List("Auto\0Link\0Terminal\0"); // KISS on the cable is 0 5 8 alone (decision 386)
+pub const CABLE_PORTS: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("Auto\0Link\0Terminal\0"); // KISS on the cable is 0 5 8 alone (decision 386)
 /// 0 5 8's values (KISS-6): which port is the KISS TNC.
 pub const KISS_PORTS: [&str; 3] = ["Off", "Cable", "Bluetooth"];
 /// 0 5 3's values (APRS-29.2): what slot C does for APRS. Off, Tracker (beacons only), On (APRS mode), KISS (a TNC
 /// for an app, on 0 5 8's port).
 /// 0 4 2 5 (DEC-23): the speeds the chip's modem receives.
-pub const PAGER_SPEEDS: ferrite_core::strtab::List = ferrite_core::strtab::List("1200\x002400\x00512\0");
+pub const PAGER_SPEEDS: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("1200\x002400\x00512\0");
 pub const APRS_MODES: [&str; 5] = ["Off", "Tracker", "On", "KISS", "Pager"];
 /// DEC-20: 0 5 3's values as Pager's toast names what it turned off.
 pub const APRS_WAS: [&str; 5] = ["", "Tracker", "APRS", "KISS", ""];
 /// 0 5 8's values (KISS-6.1): the KISS port, by `kiss_port`'s numbers (1 cable, 2 Bluetooth).
 pub const KISS_VIA: [&str; 2] = ["Cable", "Bluetooth"];
 /// 0 5 9 7 (WATCH-17.3, decision 295): who wins a chip shared with the APRS slot. 0, the default, APRS first.
-pub const APRS_SHARE: ferrite_core::strtab::List = ferrite_core::strtab::List("APRS first\0A\u{b7}B first\0");
+pub const APRS_SHARE: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("APRS first\0A\u{b7}B first\0");
 
 /// SAT-22 (decision 341): the satellite options' minimum elevation, whole degrees: a pass whose highest point is
 /// lower isn't listed. 10° to start.
@@ -151,6 +160,8 @@ pub const FM_STEPS: [(u16, &str); 3] = [(5, "50 kHz"), (10, "100 kHz"), (20, "20
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Settings {
+    pub meter_style: u8,
+    pub tx_view: u8,
     /// 0 8 6 1, capitals (SETUP-12).
     pub callsign: Text<10>,
     /// The owner card (SETUP-11): name, phone, e-mail. Entered on the radio only in setup page 4, then edited
@@ -458,26 +469,34 @@ pub const OWNER_MAX: [usize; 3] = [20, 20, 40];
 
 /// 0 7 9's choices, seconds (0 never; MENU-28) and names. 30 s by default.
 pub const MENU_TIMEOUTS_S: [u8; 6] = [0, 10, 20, 30, 45, 60];
-pub const MENU_TIMEOUT_NAMES: ferrite_core::strtab::List = ferrite_core::strtab::List("Off\x0010 s\x0020 s\x0030 s\x0045 s\x0060 s\0");
+pub const MENU_TIMEOUT_NAMES: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("Off\x0010 s\x0020 s\x0030 s\x0045 s\x0060 s\0");
 /// 0 1 6 1's choices, seconds (WATCH-6) and names. 1 min by default.
 pub const PAUSE_TIMES_S: [u16; 3] = [30, 60, 300];
-pub const PAUSE_TIME_NAMES: ferrite_core::strtab::List = ferrite_core::strtab::List("30 s\x001 min\x005 min\0");
+pub const PAUSE_TIME_NAMES: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("30 s\x001 min\x005 min\0");
 /// 0 2 4's choices (CHAN-33).
-pub const CHANNEL_DISPLAY: ferrite_core::strtab::List = ferrite_core::strtab::List("Name\0Number\0Frequency\0");
+pub const CHANNEL_DISPLAY: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("Name\0Number\0Frequency\0");
 
 /// 0 6 8's values (GPS-4, GPS-14).
-pub const GPS_RXTX: ferrite_core::strtab::List = ferrite_core::strtab::List("Never\0Receive\0Transmit\0Both\0");
+pub const GPS_RXTX: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("Never\0Receive\0Transmit\0Both\0");
 /// The arrival alarm's radii in metres (0 6 7, GPS-12): off, then 50 m to 1 km.
 pub const ARRIVAL_M: [u16; 6] = [0, 50, 100, 200, 500, 1000];
 
 /// 0 8 8 2's values: bit 0 receive, bit 1 transmit.
-pub const TAIL_MODES: ferrite_core::strtab::List = ferrite_core::strtab::List("Off\0Receive\0Transmit\0Both\0");
+pub const TAIL_MODES: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("Off\0Receive\0Transmit\0Both\0");
 /// 0 8 8 3's values (TONE-5).
-pub const TAIL_PHASES: ferrite_core::strtab::List = ferrite_core::strtab::List("55 Hz\x00120\u{b0}\x00180\u{b0}\x00240\u{b0}\0");
+pub const TAIL_PHASES: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("55 Hz\x00120\u{b0}\x00180\u{b0}\x00240\u{b0}\0");
 /// 0 8 4's values (TONE-10), as `tonegen::END_TONES`.
-pub const END_TONE_NAMES: ferrite_core::strtab::List = ferrite_core::strtab::List("Off\0Beep\0Two-tone up\0Two-tone down\0Chirp\0Quindar\0");
+pub const END_TONE_NAMES: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("Off\0Beep\0Two-tone up\0Two-tone down\0Chirp\0Quindar\0");
 /// 0 8 6 2's values (VOX-12).
-pub const CW_ID_MODES: ferrite_core::strtab::List = ferrite_core::strtab::List("Off\0Every 10 min\0On unkey\0");
+pub const CW_ID_MODES: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("Off\0Every 10 min\0On unkey\0");
 
 /// 0 8 8 1's values (TONE-16).
 /// 0 8 2 3's VOX tails, in 100 ms (VOX-5: 2 s by default, as nicFW's VOX Tail).
@@ -489,7 +508,8 @@ pub const TONE_LEVELS: [&str; 3] = ["Low", "Normal", "High"];
 /// 0 7 4 1's values, seconds (0 never).
 pub const BACKLIGHT_TIMES: [u16; 9] = [0, 5, 10, 15, 30, 60, 120, 300, 600];
 /// 0 7 4 4's values (DISP-15).
-pub const WAKE_ON: ferrite_core::strtab::List = ferrite_core::strtab::List("Keys\0Keys and RX\0Keys, RX and TX\0");
+pub const WAKE_ON: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("Keys\0Keys and RX\0Keys, RX and TX\0");
 /// The daylight theme's index in [`THEMES`] (HOME-17: the quick menu's PTT B steps to it after night red).
 pub const DAYLIGHT: u8 = 1;
 /// The night red theme's index in [`THEMES`] (DISP-23: its own brightness).
@@ -507,10 +527,12 @@ pub const GPS_ORDER: [u8; 3] = [GPS_OFF, GPS_AUTO, GPS_ON];
 pub const LPM_MODES: [&str; 3] = ["Off", "On", "Auto"];
 /// 0 7 7 3 (PWR-24.3): the battery % Auto enters below.
 pub const LPM_BELOW: [u8; 4] = [10, 20, 30, 40];
-pub const KEYPAD_LIGHTS: ferrite_core::strtab::List = ferrite_core::strtab::List("Off\0With screen\0On key press\0Always\0");
+pub const KEYPAD_LIGHTS: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("Off\0With screen\0On key press\0Always\0");
 /// 0 7 6's values: the heartbeat is the dark-screen flash in the battery's colour. Short enough for the menu's
 /// value column and the terminal's `set` (24 characters).
-pub const LED_MODES: ferrite_core::strtab::List = ferrite_core::strtab::List("Off\0RX and TX\0RX, TX, heartbeat\0");
+pub const LED_MODES: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("Off\0RX and TX\0RX, TX, heartbeat\0");
 /// 0 7 8's values, minutes (0 off).
 pub const AUTO_OFF_TIMES: [u16; 5] = [0, 30, 60, 120, 240];
 /// 0 9 1 1's values, seconds (0 off).
@@ -536,16 +558,17 @@ impl Lock {
     }
 }
 
-
 /// 0 3 1 1's values (SCOPE-9).
 pub const SCOPE_BAR_COUNTS: [u8; 4] = [30, 60, 120, 240];
 /// 0 3 1 4's values (SCOPE-10).
-pub const SCOPE_TRIGGERS: ferrite_core::strtab::List = ferrite_core::strtab::List("Off\0Monitor\0Log\0");
+pub const SCOPE_TRIGGERS: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("Off\0Monitor\0Log\0");
 
 /// 0 6 3's values.
 pub const COORD_FORMATS: [&str; 4] = ["Decimal", "DDM", "DMS", "Grid square"];
 /// [`COORD_FORMATS`] as the menu and the screens read them (one string).
-pub const COORD_FORMAT_LIST: ferrite_core::strtab::List = ferrite_core::strtab::List("Decimal\0DDM\0DMS\0Grid square\0");
+pub const COORD_FORMAT_LIST: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("Decimal\0DDM\0DMS\0Grid square\0");
 /// Up to 8 SAME location codes (WX-10).
 pub const SAME_CODES: usize = 8;
 
@@ -592,6 +615,8 @@ impl Settings {
     }
 
     pub const DEFAULT: Settings = Settings {
+        meter_style: 0,
+        tx_view: 0,
         callsign: Text::EMPTY,
         owner: [Text::EMPTY; 3],
         boot_card: false,
@@ -648,7 +673,7 @@ impl Settings {
         fixed_alt: 0,
         same_codes: [0; SAME_CODES],
         scope_bars: 1,
-        scope_step: 11, // 25 kHz
+        scope_step: 11,   // 25 kHz
         scope_dwell: 100, // 10 ms a point, stock's (V0.27 0x08023808: one 10 ms tick between tune and RSSI)
         scope_trig: 0,
         scope_line: 0,
@@ -744,7 +769,7 @@ impl Settings {
 
     pub fn sanitize(&mut self) {
         self.fixed = self.fixed.on_globe(); // GPS-3.2: a damaged or remote record's position kept on the globe
-        // Decision 386: 0 9 2 3's KISS (3) did what 0 5 8 on Cable does: a radio saved with it keeps KISS on the cable
+                                            // Decision 386: 0 9 2 3's KISS (3) did what 0 5 8 on Cable does: a radio saved with it keeps KISS on the cable
         if self.cable_port == 3 {
             (self.cable_port, self.kiss_port) = (0, 1);
         }
@@ -827,13 +852,22 @@ impl Settings {
     /// VOX-15, VOX-15.4: Mic gain (0 8 3 1) and Speaker mic gain (0 8 3 2) for the Radio task, each 1-12.
     pub fn mic_gains(&self) -> ferrite_core::msg::RadioCmd {
         use ferrite_core::vox::MIC_MAX;
-        ferrite_core::msg::RadioCmd::MicGain(self.mic_gain.clamp(1, MIC_MAX), self.spk_gain.clamp(1, MIC_MAX))
+        ferrite_core::msg::RadioCmd::MicGain(
+            self.mic_gain.clamp(1, MIC_MAX),
+            self.spk_gain.clamp(1, MIC_MAX),
+        )
     }
 
     /// SND-15 (0 8 8 6 to 0 8 8 9), SND-16 (0 7 5 9): the BK4829's voice filters and receive noise gate as the Radio
     /// task takes them.
     pub fn audio_filters(&self) -> ferrite_core::msg::AudioFilters {
-        ferrite_core::msg::AudioFilters { tx_hpf: self.tx_hpf, preemph: self.preemph, rx_hpf: self.rx_hpf, deemph: self.deemph, rx_gate: self.rx_gate }
+        ferrite_core::msg::AudioFilters {
+            tx_hpf: self.tx_hpf,
+            preemph: self.preemph,
+            rx_hpf: self.rx_hpf,
+            deemph: self.deemph,
+            rx_gate: self.rx_gate,
+        }
     }
 
     /// TX-30: 0 8 1's timeout in seconds, 30-600.
@@ -864,12 +898,21 @@ impl Settings {
     }
 
     pub fn brightness(&self) -> u8 {
-        (if self.theme == NIGHT_RED { self.brightness_night } else { self.brightness }).clamp(1, 10)
+        (if self.theme == NIGHT_RED {
+            self.brightness_night
+        } else {
+            self.brightness
+        })
+        .clamp(1, 10)
     }
 
     /// 0 7 4 2 for the theme in use.
     pub fn brightness_mut(&mut self) -> &mut u8 {
-        if self.theme == NIGHT_RED { &mut self.brightness_night } else { &mut self.brightness }
+        if self.theme == NIGHT_RED {
+            &mut self.brightness_night
+        } else {
+            &mut self.brightness
+        }
     }
 
     /// The region's name, or "Not set".
@@ -882,7 +925,9 @@ impl Settings {
 
     /// The region, None until setup (or 0 9 4) sets it.
     pub fn region(&self) -> Option<Region> {
-        Region::ALL.get((self.region as usize).wrapping_sub(1)).copied()
+        Region::ALL
+            .get((self.region as usize).wrapping_sub(1))
+            .copied()
     }
 
     /// The region for the transmit plan: until one is set, the ITU common plan ("Other").
@@ -891,7 +936,9 @@ impl Settings {
     }
 
     pub fn set_region(&mut self, r: Option<Region>) {
-        self.region = r.and_then(|r| Region::ALL.iter().position(|&x| x == r)).map_or(0, |i| i as u8 + 1);
+        self.region = r
+            .and_then(|r| Region::ALL.iter().position(|&x| x == r))
+            .map_or(0, |i| i as u8 + 1);
     }
 
     /// Weather radio and SAME exist only in the US and Canada (WX-3).
@@ -943,7 +990,11 @@ impl Settings {
 
     /// The e-mail's part past `owner[2]`: empty unless that is full.
     fn email_more_bytes(&self) -> &[u8] {
-        if self.owner[2].len() == OWNER_MAX[0] { self.email_more.as_bytes() } else { b"" }
+        if self.owner[2].len() == OWNER_MAX[0] {
+            self.email_more.as_bytes()
+        } else {
+            b""
+        }
     }
 
     /// Owner card line `i` (0 name, 1 phone, 2 e-mail) whole (SETUP-11).
@@ -996,3 +1047,14 @@ pub fn tz_text(q: i8, b: &mut Buf<16>) {
 fn coord_format_list_matches() {
     assert!(COORD_FORMAT_LIST.iter().eq(COORD_FORMATS));
 }
+
+pub const METER_STYLES: [&str; 12] = [
+    "Cream", "Black", "Blue bars", "Yellow",
+    "Theme", "Theme bars", "VU white", "VU blue",
+    "VU black", "Bar light", "Bar dark", "CB LED",
+];
+
+pub const TX_VIEWS: [&str; 3] = [
+    "Full", "Mic", "Classic",
+];
+

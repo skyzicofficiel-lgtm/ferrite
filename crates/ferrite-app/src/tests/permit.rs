@@ -3,7 +3,7 @@
 //! every change, and the settings keep it across a power cycle.
 
 use super::*;
-use crate::persist::{Persist, SliceSource, Sink};
+use crate::persist::{Persist, Sink, SliceSource};
 use crate::screens::nav::{Dest, MENU0};
 use crate::screens::permit::{step_hz, step_ms};
 use ferrite_core::permit::{HZ_MAX, HZ_MIN, MAX_MS};
@@ -16,13 +16,24 @@ impl Sink for V {
 }
 
 fn steps(v: &[RadioCmd]) -> Vec<(u8, u16, u16)> {
-    v.iter().filter_map(|c| if let RadioCmd::PermitStep { i, hz, ms } = *c { Some((i, hz, ms)) } else { None }).collect()
+    v.iter()
+        .filter_map(|c| {
+            if let RadioCmd::PermitStep { i, hz, ms } = *c {
+                Some((i, hz, ms))
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 fn editor() -> T {
     let mut t = T::new();
     t.open(Dest::Permit);
-    assert!(matches!(t.app.screen(), Screen::Permit(_)), "TONE-21: 0 7 5 7 opens the editor");
+    assert!(
+        matches!(t.app.screen(), Screen::Permit(_)),
+        "TONE-21: 0 7 5 7 opens the editor"
+    );
     t.cmds();
     t
 }
@@ -30,9 +41,15 @@ fn editor() -> T {
 /// TONE-21: the editor is MENU 0 7 5 7, the last row of Sounds; it starts off.
 #[test]
 fn tone_21_at_0_7_5_7_and_off_at_first() {
-    assert!(MENU0.iter().any(|&(p, d)| p == [7, 5, 7] && d == Dest::Permit));
+    assert!(MENU0
+        .iter()
+        .any(|&(p, d)| p == [7, 5, 7] && d == Dest::Permit));
     const { assert!(!crate::settings::Settings::DEFAULT.permit_on) };
-    assert_eq!(crate::settings::Settings::DEFAULT.permit(), [(0, 0); 6], "off: nothing to play");
+    assert_eq!(
+        crate::settings::Settings::DEFAULT.permit(),
+        [(0, 0); 6],
+        "off: nothing to play"
+    );
 }
 
 /// TONE-21: pitch is Silence or 300-3000 Hz in 10 Hz steps; turning down from 300 gives Silence.
@@ -61,15 +78,33 @@ fn tone_21_edit_toggle_and_preview() {
     let mut t = editor();
     t.knob(2); // step 1's pitch: 1200 -> 1220
     assert_eq!(t.app.set.permit_hz[0], 1220);
-    assert_eq!(steps(&t.cmds()), (0..6).map(|i| (i, 0, 0)).collect::<Vec<_>>(), "off: all 0 ms to the radio");
+    assert_eq!(
+        steps(&t.cmds()),
+        (0..6).map(|i| (i, 0, 0)).collect::<Vec<_>>(),
+        "off: all 0 ms to the radio"
+    );
     t.tap(Key::Menu);
     let v = t.cmds();
-    let at = v.iter().position(|c| *c == RadioCmd::PermitPreview).expect("TONE-21.4: a preview");
-    assert_eq!(steps(&v[..at])[0], (0, 1220, 60), "the preview plays the steps as edited");
-    assert!(steps(&v[at..]).iter().all(|s| s.2 == 0), "then the off copy back");
+    let at = v
+        .iter()
+        .position(|c| *c == RadioCmd::PermitPreview)
+        .expect("TONE-21.4: a preview");
+    assert_eq!(
+        steps(&v[..at])[0],
+        (0, 1220, 60),
+        "the preview plays the steps as edited"
+    );
+    assert!(
+        steps(&v[at..]).iter().all(|s| s.2 == 0),
+        "then the off copy back"
+    );
     t.tap(Key::Hash);
     assert!(t.app.set.permit_on);
-    assert_eq!(steps(&t.cmds())[0], (0, 1220, 60), "on: the radio has the sequence");
+    assert_eq!(
+        steps(&t.cmds())[0],
+        (0, 1220, 60),
+        "on: the radio has the sequence"
+    );
     t.tap(Key::Right);
     t.knob(-6); // step 1's length: 60 -> 0, the end
     assert_eq!(t.app.set.permit_ms[0], 0);
@@ -91,11 +126,23 @@ fn tone_21_round_trips() {
     a.save(&mut v);
     let mut b = crate::settings::Settings::DEFAULT;
     b.load(&mut SliceSource(&v.0));
-    assert_eq!((b.permit_on, b.permit_hz, b.permit_ms), (a.permit_on, a.permit_hz, a.permit_ms));
+    assert_eq!(
+        (b.permit_on, b.permit_hz, b.permit_ms),
+        (a.permit_on, a.permit_hz, a.permit_ms)
+    );
     let mut old = crate::settings::Settings::DEFAULT;
-    old.load(&mut SliceSource(&v.0[..v.0.len() - crate::persist::PERMIT_BYTES - crate::persist::KEYS_DIM_AF_BYTES]));
-    assert_eq!((old.permit_on, old.permit_hz), (false, crate::settings::Settings::DEFAULT.permit_hz));
-    assert_eq!((old.air_freq, old.email_more, old.owner_line(2)), (true, a.email_more, a.owner_line(2)), "the older record's own end in place");
+    old.load(&mut SliceSource(
+        &v.0[..v.0.len() - crate::persist::PERMIT_BYTES - crate::persist::KEYS_DIM_AF_BYTES],
+    ));
+    assert_eq!(
+        (old.permit_on, old.permit_hz),
+        (false, crate::settings::Settings::DEFAULT.permit_hz)
+    );
+    assert_eq!(
+        (old.air_freq, old.email_more, old.owner_line(2)),
+        (true, a.email_more, a.owner_line(2)),
+        "the older record's own end in place"
+    );
 }
 
 /// TONE-21: the editor draws, with a status bar name.
@@ -122,14 +169,27 @@ fn keys_dim_filters_round_trip() {
     b.load(&mut SliceSource(&v.0));
     assert_eq!(b, a);
     let mut old = crate::settings::Settings::DEFAULT;
-    old.load(&mut SliceSource(&v.0[..v.0.len() - crate::persist::KEYS_DIM_AF_BYTES]));
+    old.load(&mut SliceSource(
+        &v.0[..v.0.len() - crate::persist::KEYS_DIM_AF_BYTES],
+    ));
     let d = crate::settings::Settings::DEFAULT;
-    assert_eq!((old.ptt_b, old.dim, old.dim_off), (d.ptt_b, d.dim, d.dim_off));
+    assert_eq!(
+        (old.ptt_b, old.dim, old.dim_off),
+        (d.ptt_b, d.dim, d.dim_off)
+    );
     assert_eq!(old.audio_filters(), ferrite_core::msg::AudioFilters::STOCK);
     assert!(old.permit_on, "the older record's own end in place");
-    let mut bad = crate::settings::Settings { ptt_b: 9, dim_off: 40, ..d };
+    let mut bad = crate::settings::Settings {
+        ptt_b: 9,
+        dim_off: 40,
+        ..d
+    };
     bad.sanitize();
-    assert_eq!((bad.ptt_b, bad.dim_off), (0, 0), "a damaged record: Slot B, Never");
+    assert_eq!(
+        (bad.ptt_b, bad.dim_off),
+        (0, 0),
+        "a damaged record: Slot B, Never"
+    );
 }
 
 /// TONE-21.5 (decision 584, ferrite#641): 0 7 5 8, the talk permit's volume, is +0 (Beep volume's level) by default
@@ -148,18 +208,36 @@ fn tone_21_5_permit_volume() {
     assert!(crate::screens::groups::change(&mut t.app, &[7, 5, 8], 3));
     assert_eq!(t.app.set.permit_steps(), 3);
     let v = t.cmds();
-    let vol = v.iter().position(|c| *c == RadioCmd::PermitVol(3)).expect("the volume told");
-    let at = v.iter().position(|c| *c == RadioCmd::PermitPreview).expect("a preview");
+    let vol = v
+        .iter()
+        .position(|c| *c == RadioCmd::PermitVol(3))
+        .expect("the volume told");
+    let at = v
+        .iter()
+        .position(|c| *c == RadioCmd::PermitPreview)
+        .expect("a preview");
     assert!(vol < at, "the volume before the preview");
-    assert_eq!(steps(&v[..at]).len(), 6, "the sequence as edited, even while off");
+    assert_eq!(
+        steps(&v[..at]).len(),
+        6,
+        "the sequence as edited, even while off"
+    );
     for _ in 0..4 {
         crate::screens::groups::change(&mut t.app, &[7, 5, 8], 1);
     }
-    assert_eq!(t.app.set.permit_steps(), ferrite_core::permit::VOL_MAX, "stops at +5");
+    assert_eq!(
+        t.app.set.permit_steps(),
+        ferrite_core::permit::VOL_MAX,
+        "stops at +5"
+    );
     for _ in 0..12 {
         crate::screens::groups::change(&mut t.app, &[7, 5, 8], -1);
     }
-    assert_eq!(t.app.set.permit_steps(), ferrite_core::permit::VOL_MIN, "stops at -5");
+    assert_eq!(
+        t.app.set.permit_steps(),
+        ferrite_core::permit::VOL_MIN,
+        "stops at -5"
+    );
     let mut b = ferrite_ui::text::Buf::<24>::new();
     crate::screens::groups::wired(&t.app, &Device::default(), &[7, 5, 8], &mut b);
     assert_eq!(b.as_bytes(), b"-5");
@@ -169,14 +247,19 @@ fn tone_21_5_permit_volume() {
         start.push(c);
     }
     assert!(start.contains(&RadioCmd::PermitVol(0)), "sent at start-up");
-    let mut s = Settings { permit_vol: PERMIT_VOL_ZERO + 2, ..Settings::DEFAULT };
+    let mut s = Settings {
+        permit_vol: PERMIT_VOL_ZERO + 2,
+        ..Settings::DEFAULT
+    };
     let mut v = V(Vec::new());
     s.save(&mut v);
     let mut back = Settings::DEFAULT;
     back.load(&mut SliceSource(&v.0));
     assert_eq!(back.permit_steps(), 2, "kept");
     let mut old = Settings::DEFAULT;
-    old.load(&mut SliceSource(&v.0[..v.0.len() - crate::persist::BYTES_0915]));
+    old.load(&mut SliceSource(
+        &v.0[..v.0.len() - crate::persist::BYTES_0915],
+    ));
     assert_eq!(old.permit_steps(), 0, "an older record: +0");
     s.permit_vol = 200;
     s.sanitize();

@@ -38,7 +38,9 @@ impl View for Recall {
     fn key(self, app: &mut App, e: KeyEvent, store: &impl ChannelStore) {
         use Press::*;
         match (e.key, e.press) {
-            (Key::Up | Key::Down, Short | Repeat) => self.knob(app, if e.key == Key::Up { -1 } else { 1 }, store),
+            (Key::Up | Key::Down, Short | Repeat) => {
+                self.knob(app, if e.key == Key::Up { -1 } else { 1 }, store)
+            }
             (Key::Menu, Short) => {
                 // HF-28: OK tunes it, back in HF mode
                 let hit = super::hf::recent(&app.set.hf).nth(self.cur.sel as usize);
@@ -48,7 +50,9 @@ impl View for Recall {
                 }
             }
             // HF-28.1: # clears the list, asked first (MENU-23)
-            (Key::Hash, Short) if n(app) > 0 => super::confirm::ask(app, super::confirm::Ask::ClearRecent),
+            (Key::Hash, Short) if n(app) > 0 => {
+                super::confirm::ask(app, super::confirm::Ask::ClearRecent)
+            }
             (Key::Exit, Short) => app.back(),
             _ => {}
         }
@@ -77,7 +81,15 @@ impl View for Recall {
                 let _ = uwrite!(name, "{} MHz", Txt(f.as_bytes()));
                 v.set(super::hf::mode_name(mode).as_bytes());
             }
-            app.row1(lcd, row, name.as_bytes(), v.as_bytes(), false, i == self.cur.sel, false);
+            app.row1(
+                lcd,
+                row,
+                name.as_bytes(),
+                v.as_bytes(),
+                false,
+                i == self.cur.sel,
+                false,
+            );
         });
         app.rows_end(lcd, rows, ROWS1_FULL, ROW1_H);
         app.list_cue(lcd, self.cur, count, ROWS1_FULL, ROW1_H, rows, &ALL);

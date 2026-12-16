@@ -91,7 +91,8 @@ impl Flow {
         if waiting == 0 {
             self.sync = false;
         }
-        if !self.sync && waiting >= Self::XOFF_AT && (!self.held || self.since >= Self::XOFF_AGAIN) {
+        if !self.sync && waiting >= Self::XOFF_AT && (!self.held || self.since >= Self::XOFF_AGAIN)
+        {
             (self.held, self.since) = (true, 0);
             Some(Self::XOFF)
         } else if self.held && waiting <= Self::XON_AT {
@@ -112,16 +113,32 @@ mod tests {
     /// keyed or not, Dry TX or not; PC15 low while the detect is still deciding counts.
     #[test]
     fn speaker_mic_holds_the_cable() {
-        assert!(spkmic(ON, false) && spkmic(CHANGING, true) && !spkmic(CHANGING, false) && !spkmic(0, true));
+        assert!(
+            spkmic(ON, false)
+                && spkmic(CHANGING, true)
+                && !spkmic(CHANGING, false)
+                && !spkmic(0, true)
+        );
         let mut b = Bias::default();
         assert_eq!(b.step(false, false), None, "no speaker mic: the UART's");
         assert!(may_send(false, false, b.quiet()));
-        assert_eq!(b.step(spkmic(ON, false), false), Some(true), "plugged in: held");
+        assert_eq!(
+            b.step(spkmic(ON, false), false),
+            Some(true),
+            "plugged in: held"
+        );
         assert_eq!(b.step(true, false), None);
         for (keyed, dry) in [(false, false), (true, false), (false, true), (true, true)] {
-            assert!(!may_send(keyed, dry, b.quiet()), "nothing sent: keyed {keyed}, dry {dry}");
+            assert!(
+                !may_send(keyed, dry, b.quiet()),
+                "nothing sent: keyed {keyed}, dry {dry}"
+            );
         }
-        assert_eq!(b.step(false, false), Some(false), "unplugged: back on the UART");
+        assert_eq!(
+            b.step(false, false),
+            Some(false),
+            "unplugged: back on the UART"
+        );
         assert!(may_send(false, false, b.quiet()));
     }
 
@@ -134,11 +151,22 @@ mod tests {
         assert_eq!(b.step(true, false), Some(true));
         assert_eq!(b.step(true, true), Some(false), "HELLO: the UART's");
         assert!(may_send(false, false, b.quiet()), "the answer goes");
-        assert!(!may_send(true, false, b.quiet()), "TX-43 still holds it while keyed");
+        assert!(
+            !may_send(true, false, b.quiet()),
+            "TX-43 still holds it while keyed"
+        );
         assert_eq!(b.step(true, true), None);
-        assert_eq!(b.step(true, false), Some(true), "the session over: held again");
+        assert_eq!(
+            b.step(true, false),
+            Some(true),
+            "the session over: held again"
+        );
         assert_eq!(b.step(true, true), Some(false));
-        assert_eq!(b.step(false, true), None, "unplugged in a session: stays on the UART");
+        assert_eq!(
+            b.step(false, true),
+            None,
+            "unplugged in a session: stays on the UART"
+        );
         assert_eq!(b.step(false, false), None);
     }
 
@@ -175,12 +203,18 @@ mod tests {
     /// in the middle of a frame going to it. Taken as binary (`ports::Ports::binary`), the link task sends neither.
     #[test]
     fn no_xoff_into_kiss() {
-        let settings = [0xC0u8, 0x01, 30, 0xC0, 0xC0, 0x02, 63, 0xC0, 0xC0, 0x03, 10, 0xC0];
+        let settings = [
+            0xC0u8, 0x01, 30, 0xC0, 0xC0, 0x02, 63, 0xC0, 0xC0, 0x03, 10, 0xC0,
+        ];
         let mut f = Flow::default();
         for &b in settings.iter().cycle().take(64) {
             f.got(b);
         }
-        assert_eq!(f.step(64), Some(Flow::XOFF), "taken as a terminal: the XOFF the KISS client got");
+        assert_eq!(
+            f.step(64),
+            Some(Flow::XOFF),
+            "taken as a terminal: the XOFF the KISS client got"
+        );
         // binary, the link task calls `link` and never `step`: what was held is let go without an XON
         f.link();
         assert_eq!(f.step(0), None, "no XON into it either");
@@ -224,7 +258,10 @@ mod tests {
         let mut t = 0usize;
         while sent < total || waiting > 0 {
             t += 1;
-            assert!(t < 10_000_000, "stuck: sent {sent}, waiting {waiting}, paused {paused}");
+            assert!(
+                t < 10_000_000,
+                "stuck: sent {sent}, waiting {waiting}, paused {paused}"
+            );
             // one byte time on the wire
             if let Some((at, p)) = change {
                 if t >= at {
@@ -275,7 +312,10 @@ mod tests {
             assert!(xoffs > 1, "{late}: {xoffs}");
         }
         let (lost, _) = feed(5_300, 600, 575, true);
-        assert!(lost > 0, "a host later than the room is beyond any threshold");
+        assert!(
+            lost > 0,
+            "a host later than the room is beyond any threshold"
+        );
         // a host that never stops: XOFF keeps coming, every 64 bytes
         let (lost, xoffs) = feed(5_300, 0, 575, false);
         assert!(lost > 0 && xoffs > 50, "{lost} {xoffs}");

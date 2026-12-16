@@ -83,11 +83,21 @@ impl Position {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Timestamp {
     /// `DDHHMMz` (UTC) or `DDHHMM/` (the sender's local time).
-    DayHourMin { day: u8, hour: u8, min: u8, utc: bool },
+    DayHourMin {
+        day: u8,
+        hour: u8,
+        min: u8,
+        utc: bool,
+    },
     /// `HHMMSSh`, UTC.
     HourMinSec { hour: u8, min: u8, sec: u8 },
     /// `MMDDHHMM`, UTC: positionless weather reports.
-    MonthDayHourMin { month: u8, day: u8, hour: u8, min: u8 },
+    MonthDayHourMin {
+        month: u8,
+        day: u8,
+        hour: u8,
+        min: u8,
+    },
 }
 
 /// Mic-E message code: one of seven standard messages (Off Duty, En Route, ... Emergency) or seven custom ones.
@@ -106,39 +116,39 @@ pub struct MicEStatus {
 /// suffixes; the legacy Kenwoods start with `>` or `]` and may end with one byte. A one-byte code is 0-padded; the
 /// radios they name are [`MIC_E_NAMES`], in the same order.
 const MIC_E_CODES: [[u8; 2]; 32] = [
-    *b"_ ", // Yaesu VX-8
+    *b"_ ",  // Yaesu VX-8
     *b"_\"", // Yaesu FTM-350
-    *b"_#", // Yaesu VX-8G
-    *b"_$", // Yaesu FT1D
-    *b"_(", // Yaesu FT2D
-    *b"_0", // Yaesu FT3D
-    *b"_3", // Yaesu FT5D
-    *b"_1", // Yaesu FTM-300D
-    *b"_2", // Yaesu FTM-200D
-    *b"_4", // Yaesu FTM-500D
-    *b"_5", // Yaesu FTM-510D
-    *b"_6", // Yaesu FTX-1
-    *b"_7", // Yaesu FTM-310D
-    *b"_)", // Yaesu FTM-100D
-    *b"_%", // Yaesu FTM-400DR
-    *b"(5", // Anytone D578UV
-    *b"(8", // Anytone D878UV
-    *b"|3", // Byonics TinyTrak3
-    *b"|4", // Byonics TinyTrak4
-    *b"^A", // APRS Connect
-    *b"^v", // HinzTec anyfrog
-    *b"*v", // KissOZ Tracker
-    *b"*9", // NOR AVRT9
-    *b":2", // SQ8L VP-Tracker
-    *b" X", // SainSonic AP510
-    *b"[1", // APRSdroid
+    *b"_#",  // Yaesu VX-8G
+    *b"_$",  // Yaesu FT1D
+    *b"_(",  // Yaesu FT2D
+    *b"_0",  // Yaesu FT3D
+    *b"_3",  // Yaesu FT5D
+    *b"_1",  // Yaesu FTM-300D
+    *b"_2",  // Yaesu FTM-200D
+    *b"_4",  // Yaesu FTM-500D
+    *b"_5",  // Yaesu FTM-510D
+    *b"_6",  // Yaesu FTX-1
+    *b"_7",  // Yaesu FTM-310D
+    *b"_)",  // Yaesu FTM-100D
+    *b"_%",  // Yaesu FTM-400DR
+    *b"(5",  // Anytone D578UV
+    *b"(8",  // Anytone D878UV
+    *b"|3",  // Byonics TinyTrak3
+    *b"|4",  // Byonics TinyTrak4
+    *b"^A",  // APRS Connect
+    *b"^v",  // HinzTec anyfrog
+    *b"*v",  // KissOZ Tracker
+    *b"*9",  // NOR AVRT9
+    *b":2",  // SQ8L VP-Tracker
+    *b" X",  // SainSonic AP510
+    *b"[1",  // APRSdroid
     // legacy: the type byte and the suffix byte
     [b'>', 0], // Kenwood TH-D7A
-    *b">=", // Kenwood TH-D72
-    *b">^", // Kenwood TH-D74
-    *b">&", // Kenwood TH-D75
+    *b">=",    // Kenwood TH-D72
+    *b">^",    // Kenwood TH-D74
+    *b">&",    // Kenwood TH-D75
     [b']', 0], // Kenwood TM-D700
-    *b"]=", // Kenwood TM-D710
+    *b"]=",    // Kenwood TM-D710
 ];
 
 /// The radios the codes name, NUL-separated (one string, not a table of slices): [`mic_e_name`].
@@ -168,14 +178,23 @@ pub fn mic_e_name(i: u8) -> Option<&'static str> {
 /// The Mic-E comment `c` without its device codes, and the device they name ([`mic_e_name`]). An unknown
 /// suffix after `` ` `` or `'` stays (it may be text); the type byte goes whatever follows.
 pub fn mic_e_device(c: &[u8]) -> (&[u8], Option<u8>) {
-    let find = |code: &[u8]| MIC_E_CODES.iter().position(|k| k[..if k[1] == 0 { 1 } else { 2 }] == *code).map(|i| i as u8);
+    let find = |code: &[u8]| {
+        MIC_E_CODES
+            .iter()
+            .position(|k| k[..if k[1] == 0 { 1 } else { 2 }] == *code)
+            .map(|i| i as u8)
+    };
     match c.split_first() {
         Some((b'`' | b'\'', rest)) => match rest.len().checked_sub(2).map(|n| rest.split_at(n)) {
-            Some((text, sfx)) if find(sfx).filter(|&i| (i as usize) < 26).is_some() => (text, find(sfx)),
+            Some((text, sfx)) if find(sfx).filter(|&i| (i as usize) < 26).is_some() => {
+                (text, find(sfx))
+            }
             _ => (rest, None),
         },
         Some((&t @ (b'>' | b']'), rest)) => match rest.split_last() {
-            Some((&e @ (b'=' | b'^' | b'&'), text)) if find(&[t, e]).is_some() => (text, find(&[t, e])),
+            Some((&e @ (b'=' | b'^' | b'&'), text)) if find(&[t, e]).is_some() => {
+                (text, find(&[t, e]))
+            }
             _ => (rest, find(&[t])),
         },
         _ => (c, None),
@@ -193,16 +212,25 @@ pub struct Comment<'a> {
 
 impl<'a> Comment<'a> {
     fn plain(text: &'a [u8]) -> Self {
-        Comment { text, cuts: [(0, 0); 2] }
+        Comment {
+            text,
+            cuts: [(0, 0); 2],
+        }
     }
 
     fn kept(&self, i: usize) -> bool {
-        self.cuts.iter().all(|&(a, b)| i < a as usize || i >= b as usize)
+        self.cuts
+            .iter()
+            .all(|&(a, b)| i < a as usize || i >= b as usize)
     }
 
     /// The comment's bytes.
     pub fn bytes(&self) -> impl Iterator<Item = u8> + '_ {
-        self.text.iter().enumerate().filter(|(i, _)| self.kept(*i)).map(|(_, &c)| c)
+        self.text
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| self.kept(*i))
+            .map(|(_, &c)| c)
     }
 
     pub fn len(&self) -> usize {
@@ -242,7 +270,9 @@ impl<'a> Comment<'a> {
     /// Without one leading `/` or space: the delimiter after data extensions and an altitude.
     fn strip_delimiter(self) -> Self {
         match (0..self.text.len()).find(|&i| self.kept(i)) {
-            Some(i) if matches!(self.text[i], b'/' | b' ') => self.slice(i + 1, self.text.len().max(i + 1) - 1),
+            Some(i) if matches!(self.text[i], b'/' | b' ') => {
+                self.slice(i + 1, self.text.len().max(i + 1) - 1)
+            }
             _ => self,
         }
     }
@@ -254,7 +284,10 @@ impl<'a> Comment<'a> {
         }
         let mut c = Comment::plain(&self.text[first..=last]);
         for &(a, b) in &self.cuts {
-            let (a, b) = ((a as usize).clamp(first, last + 1) - first, (b as usize).clamp(first, last + 1) - first);
+            let (a, b) = (
+                (a as usize).clamp(first, last + 1) - first,
+                (b as usize).clamp(first, last + 1) - first,
+            );
             if a < b {
                 c.cut(a, b);
             }
@@ -326,12 +359,30 @@ pub enum Packet<'a> {
     },
     Message(Message<'a>),
     /// An object: something placed on the map by this station (a meeting point, a storm).
-    Object { name: &'a [u8], live: bool, timestamp: Timestamp, pos: Position, comment: Comment<'a> },
+    Object {
+        name: &'a [u8],
+        live: bool,
+        timestamp: Timestamp,
+        pos: Position,
+        comment: Comment<'a>,
+    },
     /// An item: an object without a timestamp.
-    Item { name: &'a [u8], live: bool, pos: Position, comment: Comment<'a> },
-    Status { timestamp: Option<Timestamp>, text: &'a [u8] },
+    Item {
+        name: &'a [u8],
+        live: bool,
+        pos: Position,
+        comment: Comment<'a>,
+    },
+    Status {
+        timestamp: Option<Timestamp>,
+        text: &'a [u8],
+    },
     /// Weather without a position.
-    Weather { timestamp: Option<Timestamp>, weather: Weather, comment: &'a [u8] },
+    Weather {
+        timestamp: Option<Timestamp>,
+        weather: Weather,
+        comment: &'a [u8],
+    },
     /// Station capabilities (`<IGATE,MSG_CNT=...`).
     Capabilities(&'a [u8]),
     /// Telemetry (`T#seq,v1,...`), after the `T#`.
@@ -340,7 +391,10 @@ pub enum Packet<'a> {
     /// `info` with its `dest` to read it.
     ThirdParty(Tnc2<'a>),
     /// A type this parser does not read; `kind` is the type character.
-    Other { kind: u8, data: &'a [u8] },
+    Other {
+        kind: u8,
+        data: &'a [u8],
+    },
 }
 
 /// Parses an information field. `dest` is the destination callsign, without SSID: Mic-E encodes the latitude
@@ -366,7 +420,9 @@ pub fn parse<'a>(dest: &[u8], info: &'a [u8]) -> Result<Packet<'a>, Error> {
         b'_' => positionless_weather(body),
         b'<' => Ok(Packet::Capabilities(body)),
         b'T' if body.first() == Some(&b'#') => Ok(Packet::Telemetry(&body[1..])),
-        b'}' => Tnc2::split(body).map(Packet::ThirdParty).ok_or(Error::Short),
+        b'}' => Tnc2::split(body)
+            .map(Packet::ThirdParty)
+            .ok_or(Error::Short),
         #[cfg(feature = "nmea")]
         b'$' if body.starts_with(b"GP") || body.starts_with(b"GN") => nmea(dest, body),
         #[cfg(feature = "ultimeter")]
@@ -388,7 +444,8 @@ fn hex(b: &[u8]) -> Option<u32> {
     if b.is_empty() || b.len() > 8 {
         return None;
     }
-    b.iter().try_fold(0, |v, &c| Some(v << 4 | (c as char).to_digit(16)?))
+    b.iter()
+        .try_fold(0, |v, &c| Some(v << 4 | (c as char).to_digit(16)?))
 }
 
 fn digits(b: &[u8]) -> Option<u32> {
@@ -400,10 +457,23 @@ fn digits(b: &[u8]) -> Option<u32> {
 
 fn timestamp(b: &[u8]) -> Result<(Timestamp, &[u8]), Error> {
     let t = b.get(..7).ok_or(Error::Short)?;
-    let n = |i: usize| digits(&t[i..i + 2]).map(|v| v as u8).ok_or(Error::Timestamp);
+    let n = |i: usize| {
+        digits(&t[i..i + 2])
+            .map(|v| v as u8)
+            .ok_or(Error::Timestamp)
+    };
     let ts = match t[6] {
-        b'z' | b'/' => Timestamp::DayHourMin { day: n(0)?, hour: n(2)?, min: n(4)?, utc: t[6] == b'z' },
-        b'h' => Timestamp::HourMinSec { hour: n(0)?, min: n(2)?, sec: n(4)? },
+        b'z' | b'/' => Timestamp::DayHourMin {
+            day: n(0)?,
+            hour: n(2)?,
+            min: n(4)?,
+            utc: t[6] == b'z',
+        },
+        b'h' => Timestamp::HourMinSec {
+            hour: n(0)?,
+            min: n(2)?,
+            sec: n(4)?,
+        },
         _ => return Err(Error::Timestamp),
     };
     let ok = match ts {
@@ -496,11 +566,20 @@ fn uncompressed(b: &[u8]) -> Result<(Position, &[u8], Hemispheres), Error> {
     }
     let mut p = Position::new(lat, lon, table, code, Format::Uncompressed);
     p.ambiguity = amb;
-    Ok((p, &b[19..], (matches!(b19[7], b'S' | b's'), matches!(b19[17], b'W' | b'w'))))
+    Ok((
+        p,
+        &b[19..],
+        (
+            matches!(b19[7], b'S' | b's'),
+            matches!(b19[17], b'W' | b'w'),
+        ),
+    ))
 }
 
 fn base91(b: &[u8]) -> Option<u32> {
-    b.iter().try_fold(0u32, |v, &c| (33..=123).contains(&c).then(|| v * 91 + (c - 33) as u32))
+    b.iter().try_fold(0u32, |v, &c| {
+        (33..=123).contains(&c).then(|| v * 91 + (c - 33) as u32)
+    })
 }
 
 /// `base`^`n` with `base` in 32.32 fixed point; the result in 16.16. For compressed speed (1.08^n, n < 92) and
@@ -537,7 +616,10 @@ fn compressed(b: &[u8]) -> Result<(Position, &[u8], Hemispheres), Error> {
         t @ b'a'..=b'j' => t - b'a' + b'0',
         t => t,
     };
-    let (y, x) = (base91(&b13[1..5]).ok_or(Error::Position)?, base91(&b13[5..9]).ok_or(Error::Position)?);
+    let (y, x) = (
+        base91(&b13[1..5]).ok_or(Error::Position)?,
+        base91(&b13[5..9]).ok_or(Error::Position)?,
+    );
     let code = b13[9];
     if !valid_table(table) || !valid_code(code) {
         return Err(Error::Symbol);
@@ -639,12 +721,16 @@ fn dao(p: &mut Position, (south, west): Hemispheres, c: &mut Comment) {
         }
         // Millionths of a degree to add: thousandths of a minute = 1/60 of 1000 µdeg.
         let off = match (w[1], w[2], w[3]) {
-            (b'A'..=b'Z', a @ b'0'..=b'9', o @ b'0'..=b'9') => {
-                Some((((a - b'0') as i32 * 1000 + 30) / 60, ((o - b'0') as i32 * 1000 + 30) / 60))
-            }
+            (b'A'..=b'Z', a @ b'0'..=b'9', o @ b'0'..=b'9') => Some((
+                ((a - b'0') as i32 * 1000 + 30) / 60,
+                ((o - b'0') as i32 * 1000 + 30) / 60,
+            )),
             (b'a'..=b'z', a @ 33..=123, o @ 33..=123) => {
                 // (x - 33) / 91 hundredths of a minute: x 10000 / 91 / 60 µdeg.
-                Some((((a - 33) as i32 * 10_000 + 2730) / 5460, ((o - 33) as i32 * 10_000 + 2730) / 5460))
+                Some((
+                    ((a - 33) as i32 * 10_000 + 2730) / 5460,
+                    ((o - 33) as i32 * 10_000 + 2730) / 5460,
+                ))
             }
             (33..=123, b' ', b' ') => Some((0, 0)),
             _ => None,
@@ -682,13 +768,22 @@ fn weather_fields<'a>(w: &mut Weather, mut b: &'a [u8]) -> &'a [u8] {
         }
         let width = match b.first() {
             // A negative temperature can carry three digits after its sign (t-103).
-            Some(b't') if b.get(1) == Some(&b'-') && b.get(2..5).is_some_and(|d| d.iter().all(u8::is_ascii_digit)) => 4,
+            Some(b't')
+                if b.get(1) == Some(&b'-')
+                    && b.get(2..5)
+                        .is_some_and(|d| d.iter().all(u8::is_ascii_digit)) =>
+            {
+                4
+            }
             Some(b'c' | b's' | b'g' | b't' | b'r' | b'p' | b'P' | b'L' | b'l' | b'#') => 3,
             Some(b'h') => 2,
             Some(b'b') => 5,
             Some(b'v') => {
                 // Station voltage or version (v6, v-12): not kept.
-                let n = b[1..].iter().take_while(|c| c.is_ascii_digit() || matches!(c, b'-' | b'+')).count();
+                let n = b[1..]
+                    .iter()
+                    .take_while(|c| c.is_ascii_digit() || matches!(c, b'-' | b'+'))
+                    .count();
                 if n == 0 {
                     return b;
                 }
@@ -723,7 +818,11 @@ fn weather_fields<'a>(w: &mut Weather, mut b: &'a [u8]) -> &'a [u8] {
 }
 
 /// After a position: extensions, weather when the symbol is `_`, altitude, comment.
-fn position_tail(mut p: Position, rest: &[u8], hemi: Hemispheres) -> (Position, Option<Weather>, Comment<'_>) {
+fn position_tail(
+    mut p: Position,
+    rest: &[u8],
+    hemi: Hemispheres,
+) -> (Position, Option<Weather>, Comment<'_>) {
     let mut weather = None;
     let mut rest = rest;
     // A weather station's report: the `_` symbol, then wind direction and speed in the course/speed place.
@@ -731,7 +830,11 @@ fn position_tail(mut p: Position, rest: &[u8], hemi: Hemispheres) -> (Position, 
         .then(|| (wx_val(&rest[..3]), wx_val(&rest[4..7])))
         .and_then(|(d, s)| Some((d?, s?)));
     if let Some((d, s)) = wind {
-        let mut w = Weather { wind_dir: d.map(|d| d as u16), wind_speed: s.map(|s| s as u16), ..Weather::default() };
+        let mut w = Weather {
+            wind_dir: d.map(|d| d as u16),
+            wind_speed: s.map(|s| s as u16),
+            ..Weather::default()
+        };
         rest = weather_fields(&mut w, &rest[7..]);
         weather = Some(w);
     } else if p.format == Format::Uncompressed {
@@ -745,12 +848,20 @@ fn position_tail(mut p: Position, rest: &[u8], hemi: Hemispheres) -> (Position, 
         dao(&mut p, hemi, &mut comment);
     }
     // The '/' or space that delimits extensions from the comment (a weather report's comment has none).
-    let mut comment = if weather.is_none() { comment.strip_delimiter() } else { comment };
+    let mut comment = if weather.is_none() {
+        comment.strip_delimiter()
+    } else {
+        comment
+    };
     if weather.is_some() {
         // A short code after the weather fields is the station's software and type (`wRSW`, `dU2k`), not a
         // comment.
         let rest: &[u8] = comment.raw();
-        if (3..=5).contains(&rest.len()) && rest.iter().all(|&c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_') {
+        if (3..=5).contains(&rest.len())
+            && rest
+                .iter()
+                .all(|&c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+        {
             comment = Comment::plain(&[]);
         }
     }
@@ -766,16 +877,30 @@ fn wx_val(v: &[u8]) -> Option<Option<u32>> {
 
 // Inlined: it would otherwise hold its own copy of the ~100-byte packet on the stack.
 #[inline(always)]
-fn position_report(b: &[u8], messaging: bool, timestamp: Option<Timestamp>) -> Result<Packet<'_>, Error> {
+fn position_report(
+    b: &[u8],
+    messaging: bool,
+    timestamp: Option<Timestamp>,
+) -> Result<Packet<'_>, Error> {
     let (p, rest, hemi) = position(b)?;
     let (pos, weather, comment) = position_tail(p, rest, hemi);
-    Ok(Packet::Position { pos, messaging, timestamp, mic_e: None, weather, comment })
+    Ok(Packet::Position {
+        pos,
+        messaging,
+        timestamp,
+        mic_e: None,
+        weather,
+        comment,
+    })
 }
 
 /// Mic-E (APRS 1.0.1 chapter 10): latitude, message bits and hemispheres in the destination address; longitude,
 /// speed, course and symbol in the information field; then an optional altitude and the comment.
 fn mic_e<'a>(dest: &[u8], b: &'a [u8]) -> Result<Packet<'a>, Error> {
-    let d: &[u8; 6] = dest.get(..6).and_then(|d| d.try_into().ok()).ok_or(Error::MicE)?;
+    let d: &[u8; 6] = dest
+        .get(..6)
+        .and_then(|d| d.try_into().ok())
+        .ok_or(Error::MicE)?;
     let b8 = b.get(..8).ok_or(Error::Short)?;
     // Destination characters: latitude digit, message bit (standard or custom) and the flag bits.
     let mut lat_digits = [0u8; 6];
@@ -835,7 +960,8 @@ fn mic_e<'a>(dest: &[u8], b: &'a [u8]) -> Result<Packet<'a>, Error> {
         lon_min -= 60;
     }
     let lon_hund = b8[2] as i32 - 28;
-    if !(0..=179).contains(&lon_deg) || !(0..60).contains(&lon_min) || !(0..100).contains(&lon_hund) {
+    if !(0..=179).contains(&lon_deg) || !(0..60).contains(&lon_min) || !(0..100).contains(&lon_hund)
+    {
         return Err(Error::MicE);
     }
     // Longitude is blanked as far as latitude is, the same way.
@@ -881,7 +1007,8 @@ fn mic_e<'a>(dest: &[u8], b: &'a [u8]) -> Result<Packet<'a>, Error> {
         if let Some(m) = base91(&a[..3]) {
             // Up to 91^3 - 10000 m: feet in 64 bits.
             let metres = m as i64 - 10_000;
-            p.altitude = Some(((metres * 10_000 + if metres < 0 { -1524 } else { 1524 }) / 3048) as i32);
+            p.altitude =
+                Some(((metres * 10_000 + if metres < 0 { -1524 } else { 1524 }) / 3048) as i32);
             comment.cut(0, 4);
         }
     }
@@ -889,7 +1016,11 @@ fn mic_e<'a>(dest: &[u8], b: &'a [u8]) -> Result<Packet<'a>, Error> {
         pos: p,
         messaging: true,
         timestamp: None,
-        mic_e: Some(MicEStatus { bits, custom, device }),
+        mic_e: Some(MicEStatus {
+            bits,
+            custom,
+            device,
+        }),
         weather: None,
         comment: comment.trim(),
     })
@@ -908,7 +1039,10 @@ fn message(b: &[u8]) -> Result<Packet<'_>, Error> {
         return Err(Error::Message);
     }
     let body = &b[10..];
-    for (prefix, kind) in [(&b"ack"[..], MessageKind::Ack), (&b"rej"[..], MessageKind::Rej)] {
+    for (prefix, kind) in [
+        (&b"ack"[..], MessageKind::Ack),
+        (&b"rej"[..], MessageKind::Rej),
+    ] {
         if let Some(tag) = body.strip_prefix(prefix) {
             // "ackMM", or with an APRS 1.1 reply-ack "ackMM}AA".
             let tag = trim_end(tag);
@@ -916,9 +1050,16 @@ fn message(b: &[u8]) -> Result<Packet<'_>, Error> {
                 Some(j) => (&tag[..j], Some(&tag[j + 1..]).filter(|r| !r.is_empty())),
                 None => (tag, None),
             };
-            let ok = |t: &[u8]| !t.is_empty() && t.len() <= 5 && t.iter().all(u8::is_ascii_alphanumeric);
+            let ok =
+                |t: &[u8]| !t.is_empty() && t.len() <= 5 && t.iter().all(u8::is_ascii_alphanumeric);
             if ok(id) && reply.is_none_or(ok) {
-                return Ok(Packet::Message(Message { addressee, kind, text: &[], id: Some(id), reply_ack: reply }));
+                return Ok(Packet::Message(Message {
+                    addressee,
+                    kind,
+                    text: &[],
+                    id: Some(id),
+                    reply_ack: reply,
+                }));
             }
         }
     }
@@ -927,14 +1068,24 @@ fn message(b: &[u8]) -> Result<Packet<'_>, Error> {
         Some(i) if (2..=8).contains(&(body.len() - i)) => {
             let tag = trim_end(&body[i + 1..]);
             match tag.iter().position(|&c| c == b'}') {
-                Some(j) => (&body[..i], Some(&tag[..j]), Some(&tag[j + 1..]).filter(|r| !r.is_empty())),
+                Some(j) => (
+                    &body[..i],
+                    Some(&tag[..j]),
+                    Some(&tag[j + 1..]).filter(|r| !r.is_empty()),
+                ),
                 None if tag.len() <= 5 => (&body[..i], Some(tag), None),
                 None => (body, None, None),
             }
         }
         _ => (body, None, None),
     };
-    Ok(Packet::Message(Message { addressee, kind: MessageKind::Message, text, id, reply_ack }))
+    Ok(Packet::Message(Message {
+        addressee,
+        kind: MessageKind::Message,
+        text,
+        id,
+        reply_ack,
+    }))
 }
 
 fn trim_end(mut b: &[u8]) -> &[u8] {
@@ -965,38 +1116,72 @@ fn object(b: &[u8]) -> Result<Packet<'_>, Error> {
     let (timestamp, rest) = timestamp(&b[10..])?;
     let (p, rest, hemi) = position(rest)?;
     let (pos, _, comment) = position_tail(p, rest, hemi);
-    Ok(Packet::Object { name: trim_end(name), live, timestamp, pos, comment })
+    Ok(Packet::Object {
+        name: trim_end(name),
+        live,
+        timestamp,
+        pos,
+        comment,
+    })
 }
 
 /// `)NAME!position...`: name 3 to 9 characters, then `!` live or `_` killed.
 fn item(b: &[u8]) -> Result<Packet<'_>, Error> {
-    let end = b.iter().take(10).position(|&c| c == b'!' || c == b'_').ok_or(Error::Object)?;
+    let end = b
+        .iter()
+        .take(10)
+        .position(|&c| c == b'!' || c == b'_')
+        .ok_or(Error::Object)?;
     if end < 3 {
         return Err(Error::Object);
     }
     let (p, rest, hemi) = position(&b[end + 1..])?;
     let (pos, _, comment) = position_tail(p, rest, hemi);
-    Ok(Packet::Item { name: &b[..end], live: b[end] == b'!', pos, comment })
+    Ok(Packet::Item {
+        name: &b[..end],
+        live: b[end] == b'!',
+        pos,
+        comment,
+    })
 }
 
 /// `>text`, or `>DDHHMMztext`.
 fn status(b: &[u8]) -> Packet<'_> {
     if b.len() >= 7 && b[6] == b'z' {
         if let Ok((ts, rest)) = timestamp(b) {
-            return Packet::Status { timestamp: Some(ts), text: rest };
+            return Packet::Status {
+                timestamp: Some(ts),
+                text: rest,
+            };
         }
     }
-    Packet::Status { timestamp: None, text: b }
+    Packet::Status {
+        timestamp: None,
+        text: b,
+    }
 }
 
 /// `_MMDDHHMMc...s...g...t...`.
 fn positionless_weather(b: &[u8]) -> Result<Packet<'_>, Error> {
     let t = b.get(..8).ok_or(Error::Short)?;
-    let n = |i: usize| digits(&t[i..i + 2]).map(|v| v as u8).ok_or(Error::Timestamp);
-    let timestamp = Some(Timestamp::MonthDayHourMin { month: n(0)?, day: n(2)?, hour: n(4)?, min: n(6)? });
+    let n = |i: usize| {
+        digits(&t[i..i + 2])
+            .map(|v| v as u8)
+            .ok_or(Error::Timestamp)
+    };
+    let timestamp = Some(Timestamp::MonthDayHourMin {
+        month: n(0)?,
+        day: n(2)?,
+        hour: n(4)?,
+        min: n(6)?,
+    });
     let mut weather = Weather::default();
     let rest = weather_fields(&mut weather, &b[8..]);
-    Ok(Packet::Weather { timestamp, weather, comment: rest })
+    Ok(Packet::Weather {
+        timestamp,
+        weather,
+        comment: rest,
+    })
 }
 
 #[cfg(feature = "nmea")]
@@ -1036,7 +1221,12 @@ fn nmea<'a>(dest: &[u8], b: &'a [u8]) -> Result<Packet<'a>, Error> {
             }
             (1, None)
         }
-        _ => return Ok(Packet::Other { kind: b'$', data: b }),
+        _ => {
+            return Ok(Packet::Other {
+                kind: b'$',
+                data: b,
+            })
+        }
     };
     let lat = nmea_coord(f[lat_i], 2, f[lat_i + 1], b'N', b'S').ok_or(Error::Nmea)?;
     let lon = nmea_coord(f[lat_i + 2], 3, f[lat_i + 3], b'E', b'W').ok_or(Error::Nmea)?;
@@ -1045,7 +1235,13 @@ fn nmea<'a>(dest: &[u8], b: &'a [u8]) -> Result<Packet<'a>, Error> {
     if &f[0][2..] == b"RMC" {
         p.speed = decimal(f[7], 0).and_then(|v| u16::try_from(v).ok());
         // NMEA's true course: 0 is north, not unknown.
-        p.course = decimal(f[8], 0).filter(|c| (0..=360).contains(c)).map(|c| if c == 0 { 360 } else { c as u16 });
+        p.course = decimal(f[8], 0).filter(|c| (0..=360).contains(c)).map(|c| {
+            if c == 0 {
+                360
+            } else {
+                c as u16
+            }
+        });
     }
     if let Some(i) = alt_i {
         // Metres to feet.
@@ -1180,7 +1376,9 @@ fn ultimeter(b: &[u8]) -> Result<Packet<'_>, Error> {
     };
     let f = |i: usize| field(i).ok_or(Error::Short);
     // 0.1 km/h to mph: x 0.0621371, rounded.
-    let mph = |v: Option<i32>| v.and_then(|v| u16::try_from((v as i64 * 621_371 + 5_000_000) / 10_000_000).ok());
+    let mph = |v: Option<i32>| {
+        v.and_then(|v| u16::try_from((v as i64 * 621_371 + 5_000_000) / 10_000_000).ok())
+    };
     let weather = Weather {
         wind_gust: mph(f(0)?),
         wind_dir: f(1)?.map(|d| ((d & 255) * 360 / 256) as u16),
@@ -1191,5 +1389,9 @@ fn ultimeter(b: &[u8]) -> Result<Packet<'_>, Error> {
         wind_speed: mph(field(12).flatten()),
         ..Weather::default()
     };
-    Ok(Packet::Weather { timestamp: None, weather, comment: &[] })
+    Ok(Packet::Weather {
+        timestamp: None,
+        weather,
+        comment: &[],
+    })
 }

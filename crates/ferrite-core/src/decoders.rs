@@ -3,8 +3,8 @@
 //! (uwspr), about 12.75 KB each, join when their audio path is in (milestone 6); the budget below already holds
 //! them.
 
-use udsc::Receiver as Dsc;
 use uafsk::Demodulator as Afsk;
+use udsc::Receiver as Dsc;
 
 /// Audio rate the DSP task feeds the decoders.
 pub const RATE_HZ: u32 = 24_000;
@@ -70,7 +70,6 @@ impl Decoder {
         Decoder::Afsk(Afsk::new(uafsk::fsk::Config::new(RATE_HZ)))
     }
 
-
     pub fn dsc() -> Self {
         Decoder::Dsc(Dsc::new(uafsk::fsk::Config::new(RATE_HZ)))
     }
@@ -97,8 +96,8 @@ impl Decoder {
     pub fn set(&mut self, claim: Claim, kind: crate::msg::DecoderKind) {
         use crate::msg::DecoderKind;
         *self = Decoder::Off; // the old one dropped first (nothing of it is kept)
-        // ferrite#73: each kind built in a frame of its own, as large as that decoder: one frame for all held SSTV's
-        // 11 KB for any change, APRS's on or off too, on top of whatever the DSP task's interrupt preempted.
+                              // ferrite#73: each kind built in a frame of its own, as large as that decoder: one frame for all held SSTV's
+                              // 11 KB for any change, APRS's on or off too, on top of whatever the DSP task's interrupt preempted.
         match (claim, kind) {
             (Claim::Sstv, _) => set_sstv(self),
             (Claim::Acars, _) => set_acars(self),
@@ -161,7 +160,9 @@ fn set_dsc(d: &mut Decoder) {
 
 #[inline(never)]
 fn push_afsk<F: FnMut(Found)>(d: &mut Afsk, block: &[i16], found: &mut F) {
-    block.iter().for_each(|&x| d.push(x, |f| found(Found::Frame(f))));
+    block
+        .iter()
+        .for_each(|&x| d.push(x, |f| found(Found::Frame(f))));
     // The demodulator's one block buffer: handed over (the DSP task copies it into APRS_RX's slot, which a plain
     // frame's size already sets), then freed for the next tag.
     if let Some(b) = d.pending_fx25() {
@@ -175,7 +176,9 @@ fn push_afsk<F: FnMut(Found)>(d: &mut Afsk, block: &[i16], found: &mut F) {
 
 #[inline(never)]
 fn push_dsc<F: FnMut(Found)>(d: &mut Dsc, block: &[i16], found: &mut F) {
-    block.iter().for_each(|&x| d.push(x, |c| found(Found::Call(c))));
+    block
+        .iter()
+        .for_each(|&x| d.push(x, |c| found(Found::Call(c))));
 }
 
 #[inline(never)]
@@ -218,7 +221,14 @@ impl Page {
     /// networks send text on function 0 too (fire and CAD pages, the sigid test pages), and going by the function
     /// bits alone showed those as digits and U, [ and ]. A tone-only page has no text.
     pub fn from(m: &upocsag::Message) -> Page {
-        let mut p = Page { capcode: m.address, baud: m.baud, function: m.function, numeric: false, len: 0, text: [0; PAGE_TEXT] };
+        let mut p = Page {
+            capcode: m.address,
+            baud: m.baud,
+            function: m.function,
+            numeric: false,
+            len: 0,
+            text: [0; PAGE_TEXT],
+        };
         let (mut n, mut ok, mut pad) = (0usize, 0usize, 0usize);
         for c in m.alpha() {
             n += 1;
@@ -227,7 +237,10 @@ impl Page {
             pad = if matches!(c, 0 | 3 | 4) { pad + 1 } else { 0 };
         }
         let n = n - pad.min(n); // the trailing padding isn't the message
-        let digits = m.numeric().filter(|&c| c != b' ').all(|c| c.is_ascii_digit() || c == b'-' || c == b'.');
+        let digits = m
+            .numeric()
+            .filter(|&c| c != b' ')
+            .all(|c| c.is_ascii_digit() || c == b'-' || c == b'.');
         let text = n > 0 && ok * 10 >= n * 9;
         // DEC-4.5: a character past PAGE_TEXT, other than the spaces numeric pages end padded with, means a cut
         let mut cut = false;
@@ -241,7 +254,9 @@ impl Page {
         };
         // function 0 is numeric by convention: text only when the digits aren't clean; the others text first
         if text && (m.function != 0 || !digits) {
-            m.alpha().filter(|c| (0x20..0x7F).contains(c)).for_each(&mut put);
+            m.alpha()
+                .filter(|c| (0x20..0x7F).contains(c))
+                .for_each(&mut put);
         } else {
             p.numeric = true;
             m.numeric().for_each(&mut put);
@@ -270,12 +285,37 @@ mod tests {
         extern crate std;
         use std::vec::Vec;
         for (function, content, want, numeric) in [
-            (3, upocsag::encode::Content::Alpha(b"STN 4 RESPOND HWY 417"), &b"STN 4 RESPOND HWY 417"[..], false),
-            (0, upocsag::encode::Content::Numeric(b"5551234"), &b"5551234"[..], true),
-            (0, upocsag::encode::Content::Numeric(b"0151-234.56"), &b"0151-234.56"[..], true),
+            (
+                3,
+                upocsag::encode::Content::Alpha(b"STN 4 RESPOND HWY 417"),
+                &b"STN 4 RESPOND HWY 417"[..],
+                false,
+            ),
+            (
+                0,
+                upocsag::encode::Content::Numeric(b"5551234"),
+                &b"5551234"[..],
+                true,
+            ),
+            (
+                0,
+                upocsag::encode::Content::Numeric(b"0151-234.56"),
+                &b"0151-234.56"[..],
+                true,
+            ),
             // DEC-4.1: text on function 0, as fire and CAD networks send it
-            (0, upocsag::encode::Content::Alpha(b"STN 4 RESPOND HWY 417"), &b"STN 4 RESPOND HWY 417"[..], false),
-            (0, upocsag::encode::Content::Alpha(b"THE QUICK BROWN FOX\x04\0\0"), &b"THE QUICK BROWN FOX"[..], false),
+            (
+                0,
+                upocsag::encode::Content::Alpha(b"STN 4 RESPOND HWY 417"),
+                &b"STN 4 RESPOND HWY 417"[..],
+                false,
+            ),
+            (
+                0,
+                upocsag::encode::Content::Alpha(b"THE QUICK BROWN FOX\x04\0\0"),
+                &b"THE QUICK BROWN FOX"[..],
+                false,
+            ),
             // a short text page on function 3 stays text even where its digit reading would be clean
             (3, upocsag::encode::Content::Alpha(b"OK"), &b"OK"[..], false),
         ] {
@@ -293,7 +333,10 @@ mod tests {
             }
             d.end(|m| got = got.or(Some(Page::from(m))));
             let p = got.expect("decoded");
-            assert_eq!((p.capcode, p.function, p.baud, p.numeric), (1_234_567, function, 1200, numeric));
+            assert_eq!(
+                (p.capcode, p.function, p.baud, p.numeric),
+                (1_234_567, function, 1200, numeric)
+            );
             assert_eq!(p.text(), want);
         }
     }
@@ -305,8 +348,18 @@ mod tests {
     fn recorded_function_0_text_pages_read_as_text() {
         extern crate std;
         use std::vec::Vec;
-        for (name, want) in [("sigid_1200", &b"THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG 1234567890"[..]), ("sigid_1200_variant", b"FROM: sducad@fire.ca.gov")] {
-            let Some(path) = ferrite_fuzzkit::testdata_file(&std::format!("pocsag/{name}.9600.wav")) else { continue };
+        for (name, want) in [
+            (
+                "sigid_1200",
+                &b"THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG 1234567890"[..],
+            ),
+            ("sigid_1200_variant", b"FROM: sducad@fire.ca.gov"),
+        ] {
+            let Some(path) =
+                ferrite_fuzzkit::testdata_file(&std::format!("pocsag/{name}.9600.wav"))
+            else {
+                continue;
+            };
             let (samples, rate) = ferrite_fuzzkit::read_wav(&path).expect("a wav");
             let mut rx: upocsag::Receiver = upocsag::Receiver::new(rate);
             let mut pages = Vec::new();
@@ -314,8 +367,15 @@ mod tests {
                 rx.push(x, |m| pages.push(Page::from(m)));
             }
             rx.flush(|m| pages.push(Page::from(m)));
-            let p = pages.iter().find(|p| p.function == 0 && p.len > 0).unwrap_or_else(|| panic!("{name}: a function 0 page"));
-            assert!(!p.numeric && p.text().starts_with(want), "{name}: {:?}", std::string::String::from_utf8_lossy(p.text()));
+            let p = pages
+                .iter()
+                .find(|p| p.function == 0 && p.len > 0)
+                .unwrap_or_else(|| panic!("{name}: a function 0 page"));
+            assert!(
+                !p.numeric && p.text().starts_with(want),
+                "{name}: {:?}",
+                std::string::String::from_utf8_lossy(p.text())
+            );
         }
     }
 
@@ -342,7 +402,8 @@ mod tests {
         use std::vec::Vec;
         let mut words = Vec::new();
         upocsag::encode::encode(42, function, content, |w| words.push(w));
-        let mut d: upocsag::decode::Decoder<{ crate::pagerrx::PAGE_BYTES }> = upocsag::decode::Decoder::new();
+        let mut d: upocsag::decode::Decoder<{ crate::pagerrx::PAGE_BYTES }> =
+            upocsag::decode::Decoder::new();
         d.baud = 1200;
         let mut got = None;
         for w in words {
@@ -362,7 +423,15 @@ mod tests {
         extern crate std;
         use std::vec::Vec;
         for n in [64usize, 65, 150, 240] {
-            let text: Vec<u8> = (0..n).map(|i| if i % 7 == 6 && i + 1 < n { b' ' } else { b'A' + (i % 26) as u8 }).collect();
+            let text: Vec<u8> = (0..n)
+                .map(|i| {
+                    if i % 7 == 6 && i + 1 < n {
+                        b' '
+                    } else {
+                        b'A' + (i % 26) as u8
+                    }
+                })
+                .collect();
             let p = round_trip(3, upocsag::encode::Content::Alpha(&text));
             assert!(!p.numeric);
             assert_eq!(p.text(), &text[..], "{n} characters");
@@ -382,7 +451,11 @@ mod tests {
         assert!(p.text().ends_with(PAGE_CUT));
         let digits: Vec<u8> = (0..300usize).map(|i| b'0' + (i % 10) as u8).collect();
         let p = round_trip(0, upocsag::encode::Content::Numeric(&digits));
-        assert!(p.numeric && p.text().ends_with(PAGE_CUT) && p.text().starts_with(&digits[..PAGE_TEXT - 3]));
+        assert!(
+            p.numeric
+                && p.text().ends_with(PAGE_CUT)
+                && p.text().starts_with(&digits[..PAGE_TEXT - 3])
+        );
         let p = round_trip(0, upocsag::encode::Content::Numeric(&digits[..PAGE_TEXT]));
         assert_eq!(p.text(), &digits[..PAGE_TEXT]);
     }

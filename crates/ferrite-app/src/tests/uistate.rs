@@ -4,15 +4,15 @@
 use super::{store, T};
 use crate::chan::ChannelStore;
 use crate::data::Data;
-use std::borrow::ToOwned;
 use crate::sample::Sample;
-use crate::App;
-use ferrite_core::msg::LiveAll;
 use crate::screens::nav::{Dest, ALL, MENU0};
 use crate::term::cmd::Line;
 use crate::uistate::{self, id, key_code, key_line, key_name, line, line_all, status_line};
+use crate::App;
 use ferrite_core::keys::Key;
+use ferrite_core::msg::LiveAll;
 use ferrite_core::msg::{Device, GpsState};
+use std::borrow::ToOwned;
 use std::string::String;
 use std::vec::Vec;
 
@@ -50,7 +50,9 @@ fn ui_texts(t: &mut T, texts: bool) -> Vec<String> {
 }
 
 fn find<'a>(v: &'a [String], start: &str) -> &'a str {
-    v.iter().find(|l| l.starts_with(start)).unwrap_or_else(|| panic!("no {start:?} line in {v:#?}"))
+    v.iter()
+        .find(|l| l.starts_with(start))
+        .unwrap_or_else(|| panic!("no {start:?} line in {v:#?}"))
 }
 
 /// Quotes come in pairs once `\"` and `\\` are taken out.
@@ -79,11 +81,23 @@ fn every_destination_reads_back() {
         t.wait(200);
         let v = ui(&t);
         let want = id(t.app.screen());
-        assert!(v[0].starts_with(&std::format!("screen {want} ")), "{dest:?}: {}", v[0]);
+        assert!(
+            v[0].starts_with(&std::format!("screen {want} ")),
+            "{dest:?}: {}",
+            v[0]
+        );
         assert!(v[1].starts_with("state frame="), "{dest:?}: {}", v[1]);
         assert!(v.iter().any(|l| l.starts_with("bar lock=")), "{dest:?}");
-        assert!(v.last().unwrap().starts_with("hints"), "{dest:?}: {:?}", v.last());
-        assert!(v.len() <= 48, "{dest:?}: {} lines (LINK-19.5: every screen fits Live View)", v.len());
+        assert!(
+            v.last().unwrap().starts_with("hints"),
+            "{dest:?}: {:?}",
+            v.last()
+        );
+        assert!(
+            v.len() <= 48,
+            "{dest:?}: {} lines (LINK-19.5: every screen fits Live View)",
+            v.len()
+        );
         for l in &v {
             assert!(quotes_balanced(l), "{dest:?}: {l}");
         }
@@ -91,7 +105,10 @@ fn every_destination_reads_back() {
         let d = ui_texts(&mut t, true);
         assert_eq!(d[0], v[0], "{dest:?}");
         if want != "Home" {
-            assert!(d.iter().any(|l| l.starts_with("t ")), "{dest:?}: nothing drawn: {d:#?}");
+            assert!(
+                d.iter().any(|l| l.starts_with("t ")),
+                "{dest:?}: nothing drawn: {d:#?}"
+            );
         }
         assert!(d.len() <= 48, "{dest:?}: {} lines as drawn", d.len());
     }
@@ -102,22 +119,44 @@ fn every_destination_reads_back() {
 #[test]
 fn state_and_bar_words() {
     let mut t = T::new();
-    let dev = Device { clock_min: Some(9 * 60 + 5), gps: GpsState::Searching, battery_pct: 61, audio: [3, 1, 2, 0, 900, 4], ..Default::default() };
+    let dev = Device {
+        clock_min: Some(9 * 60 + 5),
+        gps: GpsState::Searching,
+        battery_pct: 61,
+        audio: [3, 1, 2, 0, 900, 4],
+        ..Default::default()
+    };
     let v = ui_dev(&t, &dev);
     assert!(find(&v, "state").contains(" mode=off"));
     let bar = find(&v, "bar");
     assert!(bar.contains(" gps=searching"), "{bar}");
     assert!(bar.contains(" battery=61"), "{bar}");
-    assert_eq!(find(&v, "audio"), "audio made=3 dropped=1 waits=2 clips=0 peak=900 gain=4");
-    let v = ui_dev(&t, &Device { gps: GpsState::Fix, ..Default::default() });
+    assert_eq!(
+        find(&v, "audio"),
+        "audio made=3 dropped=1 waits=2 clips=0 peak=900 gain=4"
+    );
+    let v = ui_dev(
+        &t,
+        &Device {
+            gps: GpsState::Fix,
+            ..Default::default()
+        },
+    );
     assert!(find(&v, "bar").contains(" gps=fix"));
-    assert!(!v.iter().any(|l| l.starts_with("audio")), "no audio line before any audio");
+    assert!(
+        !v.iter().any(|l| l.starts_with("audio")),
+        "no audio line before any audio"
+    );
     for (dest, word) in [(Dest::BandScope, "scope"), (Dest::HfMode, "hf")] {
         t.hold(Key::Exit);
         t.open(dest);
         t.wait(300);
         let v = ui(&t);
-        assert!(find(&v, "state").contains(&std::format!(" mode={word}")), "{dest:?}: {}", find(&v, "state"));
+        assert!(
+            find(&v, "state").contains(&std::format!(" mode={word}")),
+            "{dest:?}: {}",
+            find(&v, "state")
+        );
         let mut st = Line::new();
         status_line(&t.app, &t.live, &mut st);
         let st = String::from_utf8_lossy(st.as_bytes()).into_owned();
@@ -130,12 +169,29 @@ fn state_and_bar_words() {
 #[test]
 fn bar_cpu_per_speed() {
     let t = T::new();
-    let v = ui_dev(&t, &Device { cpu_pct: Some(31), cpu_speeds: [Some(28), Some(55), Some(90)], ..Default::default() });
+    let v = ui_dev(
+        &t,
+        &Device {
+            cpu_pct: Some(31),
+            cpu_speeds: [Some(28), Some(55), Some(90)],
+            ..Default::default()
+        },
+    );
     let bar = find(&v, "bar");
     assert!(bar.contains(" cpu=31 cpu24=28 cpu120=55 at24=90"), "{bar}");
-    let v = ui_dev(&t, &Device { cpu_pct: Some(12), cpu_speeds: [Some(12), None, Some(100)], ..Default::default() });
+    let v = ui_dev(
+        &t,
+        &Device {
+            cpu_pct: Some(12),
+            cpu_speeds: [Some(12), None, Some(100)],
+            ..Default::default()
+        },
+    );
     let bar = find(&v, "bar");
-    assert!(bar.contains(" cpu=12 cpu24=12 at24=100") && !bar.contains("cpu120"), "{bar}");
+    assert!(
+        bar.contains(" cpu=12 cpu24=12 at24=100") && !bar.contains("cpu120"),
+        "{bar}"
+    );
     let v = ui_dev(&t, &Device::default());
     assert!(!find(&v, "bar").contains("cpu"));
 }
@@ -148,7 +204,10 @@ fn compact_status_line() {
     let mut l = Line::new();
     status_line(&t.app, &t.live, &mut l);
     let s = String::from_utf8_lossy(l.as_bytes()).into_owned();
-    assert!(s.starts_with("st scr=Home act=A keyed=- remote=0 mode=off A="), "{s}");
+    assert!(
+        s.starts_with("st scr=Home act=A keyed=- remote=0 mode=off A="),
+        "{s}"
+    );
     assert!(s.contains(" B=") && s.contains(" C="), "{s}");
     assert!(s.ends_with(" xb=0"), "{s}");
     assert!(s.len() <= 140, "{s}");
@@ -178,7 +237,9 @@ fn key_names_codes_and_list() {
     assert_eq!(v.last().unwrap(), "knob +N|-N (1-20 steps; + clockwise)");
     assert!(v.iter().any(|l| l == "MENU 6 OK"), "{v:?}");
     assert!(v.iter().any(|l| l.starts_with("0 ")), "{v:?}");
-    for name in ["UP", "DOWN", "LEFT", "RIGHT", "SLOT", "VM", "STAR", "HASH", "SIDE1", "SIDE2", "BACK"] {
+    for name in [
+        "UP", "DOWN", "LEFT", "RIGHT", "SLOT", "VM", "STAR", "HASH", "SIDE1", "SIDE2", "BACK",
+    ] {
         let c = key_code(name.as_bytes()).unwrap_or_else(|| panic!("{name}"));
         assert_eq!(key_name(c), name);
     }
@@ -228,7 +289,11 @@ fn setup_pages_read_back() {
     assert_eq!(heads[0], r#"setup page=1 of=8 head="Welcome to Ferrite""#);
     assert_eq!(heads[1], r#"setup page=2 of=8 head="Your callsign""#);
     assert_eq!(heads[7], r#"setup page=8 of=8 head="All set""#);
-    assert_eq!(id(t.app.screen()), "Home", "OK on the last page starts the radio");
+    assert_eq!(
+        id(t.app.screen()),
+        "Home",
+        "OK on the last page starts the radio"
+    );
     let mut t = T::new();
     t.open(Dest::Setup);
     for _ in 0..2 {
@@ -236,13 +301,19 @@ fn setup_pages_read_back() {
     }
     let v = ui(&t);
     assert!(v.iter().any(|l| l == r#"row 0 "Canada" "" sel"#), "{v:#?}");
-    assert!(v.iter().any(|l| l == r#"row 0 "Extend TX" "Off""#), "{v:#?}");
+    assert!(
+        v.iter().any(|l| l == r#"row 0 "Extend TX" "Off""#),
+        "{v:#?}"
+    );
     for _ in 0..5 {
         t.tap(Key::Menu);
     }
     let v = ui(&t);
     assert!(v.iter().any(|l| l == r#"row 0 "Channels" "4""#), "{v:#?}");
-    assert!(find(&v, "help \"summary\"").contains("No callsign"), "{v:#?}");
+    assert!(
+        find(&v, "help \"summary\"").contains("No callsign"),
+        "{v:#?}"
+    );
 }
 
 /// HOME-17, HOME-17.1: the quick menu's rows, knob first, then the side keys.
@@ -251,7 +322,11 @@ fn quick_menu_rows() {
     let mut t = T::new();
     t.hold(Key::Star);
     let v = ui(&t);
-    let q: Vec<_> = v.iter().filter(|l| l.starts_with("qmenu ")).cloned().collect();
+    let q: Vec<_> = v
+        .iter()
+        .filter(|l| l.starts_with("qmenu "))
+        .cloned()
+        .collect();
     assert_eq!(q[0], r#"qmenu "Knob" "Brightness" "7""#);
     assert_eq!(q[1], r#"qmenu "PTT A" "Reverse" "off""#);
     assert_eq!(q.len(), 5, "{q:?}");
@@ -285,13 +360,25 @@ fn more_recent_settings() {
 fn options_rows_help_and_ask() {
     use crate::screens::opts::{Of, Options};
     let mut t = T::new();
-    t.app.screen = crate::Screen::Options(Options { of: Of::Log, row: 1, confirm: false });
+    t.app.screen = crate::Screen::Options(Options {
+        of: Of::Log,
+        row: 1,
+        confirm: false,
+    });
     let v = ui(&t);
     assert_eq!(v[0].split(' ').nth(1), Some("Options"));
-    assert!(v.iter().any(|l| l.starts_with("row 2 ") && l.ends_with(" sel")), "{v:#?}");
+    assert!(
+        v.iter()
+            .any(|l| l.starts_with("row 2 ") && l.ends_with(" sel")),
+        "{v:#?}"
+    );
     assert!(v.iter().any(|l| l == r#"row 0 "Full menu" ">""#), "{v:#?}");
     assert!(v.iter().any(|l| l.starts_with("help ")), "{v:#?}");
-    t.app.screen = crate::Screen::Options(Options { of: Of::Log, row: 1, confirm: true });
+    t.app.screen = crate::Screen::Options(Options {
+        of: Of::Log,
+        row: 1,
+        confirm: true,
+    });
     let v = ui(&t);
     let a = find(&v, "ask ");
     assert!(a.contains("?\" text="), "{a}");
@@ -305,14 +392,22 @@ fn coming_emergency_and_editors() {
     use crate::screens::coming::Coming;
     use crate::screens::transmit::Emergency;
     let mut t = T::new();
-    t.app.screen = crate::Screen::Coming(Coming { dest: Dest::Group(7) });
+    t.app.screen = crate::Screen::Coming(Coming {
+        dest: Dest::Group(7),
+    });
     let v = ui(&t);
     assert!(v[0].starts_with("screen Coming "), "{}", v[0]);
     assert!(find(&v, "coming ").starts_with("coming \""), "{v:#?}");
-    t.app.screen = crate::Screen::Emergency(Emergency { slot: 1, aprs: false });
+    t.app.screen = crate::Screen::Emergency(Emergency {
+        slot: 1,
+        aprs: false,
+    });
     let v = ui(&t);
     assert_eq!(find(&v, "emergency"), "emergency slot=B");
-    t.app.screen = crate::Screen::Emergency(Emergency { slot: 3, aprs: true });
+    t.app.screen = crate::Screen::Emergency(Emergency {
+        slot: 3,
+        aprs: true,
+    });
     assert_eq!(find(&ui(&t), "aprs"), "aprs slot=HF");
     t.app.screen = crate::Screen::Edit(crate::screens::edit::Edit { cell: 0 });
     assert!(ui(&t)[0].starts_with("screen Edit "));
@@ -330,20 +425,47 @@ fn fm_and_hf_menus() {
     t.wait(300);
     t.tap(Key::Menu);
     let v = ui(&t);
-    assert!(v.iter().any(|l| l.starts_with("row 1 \"Step\"") && l.ends_with(" sel")), "{v:#?}");
-    assert!(v.iter().any(|l| l == r#"row 5 "Saved stations" ">""#), "{v:#?}");
+    assert!(
+        v.iter()
+            .any(|l| l.starts_with("row 1 \"Step\"") && l.ends_with(" sel")),
+        "{v:#?}"
+    );
+    assert!(
+        v.iter().any(|l| l == r#"row 5 "Saved stations" ">""#),
+        "{v:#?}"
+    );
     assert!(v.iter().any(|l| l == r#"row 0 "More" ">""#), "{v:#?}");
     t.hold(Key::Exit);
     t.open(Dest::HfMode);
     t.wait(300);
-    let crate::Screen::Hf(h) = t.app.screen() else { panic!("not HF") };
-    t.app.screen = crate::Screen::Hf(crate::screens::hf::Hf { menu: true, row: 1, ..h });
+    let crate::Screen::Hf(h) = t.app.screen() else {
+        panic!("not HF")
+    };
+    t.app.screen = crate::Screen::Hf(crate::screens::hf::Hf {
+        menu: true,
+        row: 1,
+        ..h
+    });
     let v = ui(&t);
-    assert!(v.iter().any(|l| l.starts_with("row 2 ") && l.ends_with(" sel")), "{v:#?}");
+    assert!(
+        v.iter()
+            .any(|l| l.starts_with("row 2 ") && l.ends_with(" sel")),
+        "{v:#?}"
+    );
     assert!(v.iter().any(|l| l == r#"row 0 "Full menu" ">""#), "{v:#?}");
-    t.app.screen = crate::Screen::Hf(crate::screens::hf::Hf { menu: false, loaded: false, ..h });
+    t.app.screen = crate::Screen::Hf(crate::screens::hf::Hf {
+        menu: false,
+        loaded: false,
+        ..h
+    });
     t.app.radio.ssb_patch = true;
-    t.live.mode = ModeLive::Hf { freq: 958_000, rssi: -90, snr: 3, si4732: true, loading: 40 };
+    t.live.mode = ModeLive::Hf {
+        freq: 958_000,
+        rssi: -90,
+        snr: 3,
+        si4732: true,
+        loading: 40,
+    };
     assert_eq!(find(&ui(&t), "hf"), "hf loading=40");
 }
 
@@ -357,7 +479,14 @@ fn scope_line_counts_the_sweep() {
     let mut bars = [0u8; ferrite_core::msg::SCOPE_BARS];
     bars[1] = 30;
     bars[2] = 12;
-    t.live.mode = ModeLive::Scope { centre: t.app.radio.centre, bars, n: 4, sweeps: 2, listen: 0, open: false };
+    t.live.mode = ModeLive::Scope {
+        centre: t.app.radio.centre,
+        bars,
+        n: 4,
+        sweeps: 2,
+        listen: 0,
+        open: false,
+    };
     let l = find(&ui(&t), "scope centre=").to_owned();
     assert!(l.contains(" swept=4 blank=2 sweeps=2"), "{l}");
 }
@@ -396,7 +525,13 @@ fn keyed_hf_and_strip() {
 fn state_names_the_theme() {
     let t = T::new();
     let was = ferrite_ui::theme::get();
-    for theme in [ferrite_ui::theme::DARK, ferrite_ui::theme::DAYLIGHT, ferrite_ui::theme::NIGHT_RED, ferrite_ui::theme::CYBERPUNK, ferrite_ui::theme::COLOR] {
+    for theme in [
+        ferrite_ui::theme::DARK,
+        ferrite_ui::theme::DAYLIGHT,
+        ferrite_ui::theme::NIGHT_RED,
+        ferrite_ui::theme::CYBERPUNK,
+        ferrite_ui::theme::COLOR,
+    ] {
         ferrite_ui::theme::set(theme);
         let s = find(&ui(&t), "state").to_owned();
         assert!(s.ends_with(&std::format!(" theme={theme}")), "{s}");
@@ -410,12 +545,19 @@ fn gps_position_with_a_fix() {
     let s = Sample::new();
     let mut app = App::new(crate::tests::set(), crate::tests::alert());
     app.open(Dest::GpsPosition);
-    let dev = Device { gps: GpsState::Fix, sats: 9, ..Default::default() };
+    let dev = Device {
+        gps: GpsState::Fix,
+        sats: 9,
+        ..Default::default()
+    };
     let live = LiveAll::default();
     let v = ui_store(&app, &s, &dev, &live);
     assert!(find(&v, "gps ").starts_with("gps \""), "{v:#?}");
     assert!(find(&v, "pos ").starts_with("pos \""), "{v:#?}");
-    assert!(v.iter().filter(|l| l.starts_with("row 0 ")).count() >= 6, "the tiles: {v:#?}");
+    assert!(
+        v.iter().filter(|l| l.starts_with("row 0 ")).count() >= 6,
+        "the tiles: {v:#?}"
+    );
     let near = find(&v, "near ");
     assert!(near.contains(" deg="), "{near}");
     // no waypoints: None, and how to mark one
@@ -430,7 +572,8 @@ fn gps_position_with_a_fix() {
 fn compose_book_and_service() {
     use crate::data::{Draft, Op};
     let s = Sample::new();
-    s.call.set(Some(ferrite_ui::text::Buf::from(&b"VA7FER"[..])));
+    s.call
+        .set(Some(ferrite_ui::text::Buf::from(&b"VA7FER"[..])));
     let mut app = App::new(crate::tests::set(), crate::tests::alert());
     app.open(Dest::Compose);
     let dev = Device::default();
@@ -442,10 +585,19 @@ fn compose_book_and_service() {
     let b = find(&v, "book");
     assert!(b.contains(" group=\"") && b.contains(" rows="), "{b}");
     let svc = crate::screens::contacts::SERVICES[0].0;
-    assert!(s.request(Op::Draft(Draft { to: ferrite_ui::text::Buf::from(svc.as_bytes()), text: ferrite_ui::text::Buf::new() })));
+    assert!(s.request(Op::Draft(Draft {
+        to: ferrite_ui::text::Buf::from(svc.as_bytes()),
+        text: ferrite_ui::text::Buf::new()
+    })));
     let v = ui_store(&app, &s, &dev, &live);
-    assert!(!v.iter().any(|l| l.starts_with("book")), "a recipient: no book");
-    assert!(find(&v, "service").starts_with("service format=\""), "{v:#?}");
+    assert!(
+        !v.iter().any(|l| l.starts_with("book")),
+        "a recipient: no book"
+    );
+    assert!(
+        find(&v, "service").starts_with("service format=\""),
+        "{v:#?}"
+    );
 }
 
 /// LINK-19.4, SQL-12.3: a card reads back a scan's hits, and its signal in dBm when 0 7 3 1 says so.
@@ -469,24 +621,39 @@ fn broadcast_card_and_report() {
     use ferrite_core::msg::ModeLive;
     let mut t = T::new();
     t.app.radio.tx_built = true;
-    t.app.set_region(Some(ferrite_core::txplan::Region::Us), false);
+    t.app
+        .set_region(Some(ferrite_core::txplan::Region::Us), false);
     t.app.set_vfo(1, ferrite_core::freq::mhz(100) + 50_000);
     t.wait(100);
     let mut rt = [0u8; 64];
     rt[..9].copy_from_slice(b"Some text");
-    t.live.mode = ModeLive::Fm { freq: 10_050, ps: *b"STATION ", rt, rssi: 40, snr: 20, stereo: true, pty: 0, heard: false };
+    t.live.mode = ModeLive::Fm {
+        freq: 10_050,
+        ps: *b"STATION ",
+        rt,
+        rssi: 40,
+        snr: 20,
+        stereo: true,
+        pty: 0,
+        heard: false,
+    };
     let v = ui(&t);
     assert!(find(&v, "card B").ends_with(" kind=broadcast"), "{v:#?}");
     let b = find(&v, "bcast B");
     assert!(b.ends_with(" stereo=1 dbuv=40 snr=20"), "{b}");
-    assert!(!v.iter().any(|l| l.starts_with("bcast A") || l.starts_with("bcast C")));
+    assert!(!v
+        .iter()
+        .any(|l| l.starts_with("bcast A") || l.starts_with("bcast C")));
     while t.app.active() != 1 {
         t.tap(Key::Slot);
     }
     t.open(Dest::Quick);
     let v = ui(&t);
     assert!(v[0].starts_with("screen Quick "), "{v:#?}");
-    assert!(v.iter().any(|l| l.starts_with("row 1 \"Step\"")), "FM's rows (BCR-28): {v:#?}");
+    assert!(
+        v.iter().any(|l| l.starts_with("row 1 \"Step\"")),
+        "FM's rows (BCR-28): {v:#?}"
+    );
 }
 
 /// MENU-17 (LINK-19): a greyed setting's editor reads back why (Step on a channel: VFO only).
@@ -504,11 +671,29 @@ fn value_editor_says_why_greyed() {
 #[test]
 fn readback_lines_pinned() {
     let t = T::new();
-    let mut dev = Device { battery_mv: 7900, battery_pct: 81, battery_low: true, stack_free: 1234, ram_statics: 5678, mcu_temp: Some(-3), sats: 7, bt: true, spkmic: true, tx_built: true, ..Device::default() };
+    let mut dev = Device {
+        battery_mv: 7900,
+        battery_pct: 81,
+        battery_low: true,
+        stack_free: 1234,
+        ram_statics: 5678,
+        mcu_temp: Some(-3),
+        sats: 7,
+        bt: true,
+        spkmic: true,
+        tx_built: true,
+        ..Device::default()
+    };
     dev.audio = [1, 2, 3, 4, 5, 6];
     dev.decode = core::array::from_fn(|i| i as u32 * 3 + 1);
     dev.restart = [0x0800_1235, 2];
-    dev.mcu = ferrite_core::msg::McuClock { mhz: 120, switches: 9, held_us: 33, why: 5, stuck: 0 };
+    dev.mcu = ferrite_core::msg::McuClock {
+        mhz: 120,
+        switches: 9,
+        held_us: 33,
+        why: 5,
+        stuck: 0,
+    };
     dev.selftest.idcode = 0x700;
     dev.selftest.cal_at = [1, 2, 3];
     dev.selftest.battery_trim = -4;
@@ -524,8 +709,19 @@ fn readback_lines_pinned() {
     }
     // the flash's counters are shared by every test running: their keys only
     let last = all.pop().unwrap();
-    all.push(last.split(' ').map(|w| w.split_once('=').map_or(w.to_owned(), |(k, _)| std::format!("{k}=N"))).collect::<Vec<_>>().join(" "));
-    let all = all.join("\n").replace(ferrite_core::build(), "BUILD").replace(ferrite_core::VERSION, "VER");
+    all.push(
+        last.split(' ')
+            .map(|w| {
+                w.split_once('=')
+                    .map_or(w.to_owned(), |(k, _)| std::format!("{k}=N"))
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
+    );
+    let all = all
+        .join("\n")
+        .replace(ferrite_core::build(), "BUILD")
+        .replace(ferrite_core::VERSION, "VER");
     assert_eq!(all, PINNED);
 }
 
@@ -558,12 +754,26 @@ fn readback_hang_band() {
     let t = T::new();
     let at = |step| u32::from_le_bytes([task::UI, step, irq::RADIO, radio::WATCH]);
     let restart = |step| {
-        let dev = Device { restart: [1, 1], hung_at: Some(at(step)), hung_band: 7, ..Device::default() };
+        let dev = Device {
+            restart: [1, 1],
+            hung_at: Some(at(step)),
+            hung_band: 7,
+            ..Device::default()
+        };
         find(&ui_dev(&t, &dev), "restart ").to_owned()
     };
-    assert_eq!(restart(ui::DRAW_RENDER), "restart after=hang in_a_row=1 at=ui.draw.render irq=radio radio=watch band=7");
-    assert_eq!(restart(ui::DRAW_CLOCK), "restart after=hang in_a_row=1 at=ui.draw.clock irq=radio radio=watch");
-    assert_eq!(restart(ui::CLOCK_FLUSH), "restart after=hang in_a_row=1 at=ui.clock.flush irq=radio radio=watch");
+    assert_eq!(
+        restart(ui::DRAW_RENDER),
+        "restart after=hang in_a_row=1 at=ui.draw.render irq=radio radio=watch band=7"
+    );
+    assert_eq!(
+        restart(ui::DRAW_CLOCK),
+        "restart after=hang in_a_row=1 at=ui.draw.clock irq=radio radio=watch"
+    );
+    assert_eq!(
+        restart(ui::CLOCK_FLUSH),
+        "restart after=hang in_a_row=1 at=ui.clock.flush irq=radio radio=watch"
+    );
 }
 
 /// LINK-19, LINK-19.6: the last of each enum's words, as written from one string of names.
@@ -571,7 +781,10 @@ fn readback_hang_band() {
 fn readback_enum_words() {
     use ferrite_core::msg::{CalFault, CalState};
     let mut t = T::new();
-    let mut dev = Device { gps: GpsState::Fix, ..Device::default() };
+    let mut dev = Device {
+        gps: GpsState::Fix,
+        ..Device::default()
+    };
     dev.selftest.cal = CalState::CrcMismatch;
     dev.selftest.cal_fault = CalFault::Unchecked;
     let s = store();
@@ -583,12 +796,19 @@ fn readback_enum_words() {
         radio.push('\n');
         i += 1;
     }
-    assert!(radio.contains("cal state=crc_mismatch fault=unchecked at="), "{radio}");
+    assert!(
+        radio.contains("cal state=crc_mismatch fault=unchecked at="),
+        "{radio}"
+    );
     assert!(radio.contains("gps state=fix sats="), "{radio}");
     assert!(find(&ui_dev(&t, &dev), "bar").contains(" gps=fix "));
     t.app.radio.mode = crate::screens::activity::Mode::Acars;
     status_line(&t.app, &t.live, &mut l);
-    assert!(String::from_utf8_lossy(l.as_bytes()).contains(" mode=acars "), "{:?}", l.as_bytes());
+    assert!(
+        String::from_utf8_lossy(l.as_bytes()).contains(" mode=acars "),
+        "{:?}",
+        l.as_bytes()
+    );
 }
 
 /// SBAR-7, GPS-6, GPS-1: the bar's GPS mark follows 0 6 1 on the first frame after it changes, not the GPS task's
@@ -600,19 +820,52 @@ fn gps_icon_follows_the_setting_at_once() {
     use crate::settings::{GPS_AUTO, GPS_OFF, GPS_ON};
     let mut t = T::new();
     let gps = |t: &T, g: GpsState| {
-        let v = ui_dev(t, &Device { gps: g, ..Default::default() });
+        let v = ui_dev(
+            t,
+            &Device {
+                gps: g,
+                ..Default::default()
+            },
+        );
         let bar = find(&v, "bar");
-        let w = bar.split(" gps=").nth(1).and_then(|s| s.split(' ').next()).unwrap_or("?").to_owned();
-        (w, t.app.gps_shown(&Device { gps: g, ..Default::default() }))
+        let w = bar
+            .split(" gps=")
+            .nth(1)
+            .and_then(|s| s.split(' ').next())
+            .unwrap_or("?")
+            .to_owned();
+        (
+            w,
+            t.app.gps_shown(&Device {
+                gps: g,
+                ..Default::default()
+            }),
+        )
     };
     t.app.settings_mut().gps = GPS_ON;
-    assert_eq!(gps(&t, GpsState::Fix), ("fix".to_owned(), GpsState::Fix), "On, a fix reported");
+    assert_eq!(
+        gps(&t, GpsState::Fix),
+        ("fix".to_owned(), GpsState::Fix),
+        "On, a fix reported"
+    );
     t.app.settings_mut().gps = GPS_OFF;
-    assert_eq!(gps(&t, GpsState::Fix).0, "off", "Off: no icon, before the task's report (it still says fix)");
+    assert_eq!(
+        gps(&t, GpsState::Fix).0,
+        "off",
+        "Off: no icon, before the task's report (it still says fix)"
+    );
     assert_eq!(gps(&t, GpsState::Searching).0, "off");
     t.app.settings_mut().gps = GPS_ON;
-    assert_eq!(gps(&t, GpsState::Off).0, "searching", "On: searching at once, the task still saying off");
-    assert_eq!(gps(&t, GpsState::Fix).0, "fix", "then the fix the task reports");
+    assert_eq!(
+        gps(&t, GpsState::Off).0,
+        "searching",
+        "On: searching at once, the task still saying off"
+    );
+    assert_eq!(
+        gps(&t, GpsState::Fix).0,
+        "fix",
+        "then the fix the task reports"
+    );
     t.app.settings_mut().gps = GPS_AUTO;
     for g in [GpsState::Off, GpsState::Searching, GpsState::Fix] {
         assert_eq!(gps(&t, g).1, g, "Auto: as the task reports");
@@ -620,10 +873,22 @@ fn gps_icon_follows_the_setting_at_once() {
     // The Status page's GPS row, as the bar.
     t.open(Dest::Status);
     t.wait(300);
-    for (set, dev, row) in [(GPS_OFF, GpsState::Fix, "Off"), (GPS_ON, GpsState::Off, "Searching")] {
+    for (set, dev, row) in [
+        (GPS_OFF, GpsState::Fix, "Off"),
+        (GPS_ON, GpsState::Off, "Searching"),
+    ] {
         t.app.settings_mut().gps = set;
-        let v = ui_dev(&t, &Device { gps: dev, ..Default::default() });
-        let l = v.iter().find(|l| l.contains("\"GPS\"")).unwrap_or_else(|| panic!("no GPS row in {v:#?}"));
+        let v = ui_dev(
+            &t,
+            &Device {
+                gps: dev,
+                ..Default::default()
+            },
+        );
+        let l = v
+            .iter()
+            .find(|l| l.contains("\"GPS\""))
+            .unwrap_or_else(|| panic!("no GPS row in {v:#?}"));
         assert!(l.contains(&std::format!("\"{row}\"")), "{l}");
     }
 }

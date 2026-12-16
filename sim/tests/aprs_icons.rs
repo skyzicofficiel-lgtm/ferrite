@@ -11,11 +11,29 @@ use ferrite_core::part;
 fn heard_rows_show_icons_from_the_part() {
     let dir = std::env::temp_dir().join(format!("ferrite-aprs-icons-{}", std::process::id()));
     ferrite_sim::parts::write_all(&dir, ferrite_core::BUILD);
-    assert_eq!(ferrite_sim::parts::load(&dir) & 1 << 4, 1 << 4, "the symbols' part is good");
+    assert_eq!(
+        ferrite_sim::parts::load(&dir) & 1 << 4,
+        1 << 4,
+        "the symbols' part is good"
+    );
     assert!(part::ok(&part::SYMBOLS));
     // the sample stations' symbols have icons in our set
-    for (t, c) in [(false, b'>'), (false, b'-'), (false, b'#'), (false, b'_'), (false, b'['), (true, b'&'), (false, b'k'), (false, b's')] {
-        assert!(ferrite_ui::aprs_sym::has(t, c), "{}{} has an icon", if t { '\\' } else { '/' }, c as char);
+    for (t, c) in [
+        (false, b'>'),
+        (false, b'-'),
+        (false, b'#'),
+        (false, b'_'),
+        (false, b'['),
+        (true, b'&'),
+        (false, b'k'),
+        (false, b's'),
+    ] {
+        assert!(
+            ferrite_ui::aprs_sym::has(t, c),
+            "{}{} has an icon",
+            if t { '\\' } else { '/' },
+            c as char
+        );
     }
     // an empty code (the spec leaves /D blank) has none: its row keeps the name
     assert!(!ferrite_ui::aprs_sym::has(false, b'D'));
