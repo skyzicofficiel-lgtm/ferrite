@@ -197,7 +197,6 @@ pub struct FakeRadio {
     /// tests.
     pub vox: (u8, u8),
     watch: u8,
-    keep_first: bool,
     /// The engines, as the Radio task runs them.
     watcher: Watch,
     scans: [Scan; 3],
@@ -318,7 +317,6 @@ impl FakeRadio {
             beep_vol: 2,
             vox: (0, 0),
             watch: 0b111,
-            keep_first: false,
             watcher: Watch::new(),
             scans,
             preset: [None; 3],
@@ -495,7 +493,6 @@ impl FakeRadio {
                 }
             }
             RadioCmd::Watch(m) => self.watch = m,
-            RadioCmd::KeepFirst(on) => self.keep_first = on,
             RadioCmd::Awake(m) => self.prio = m,
             RadioCmd::AprsSlot(m) => self.aprs_slot = m,
             RadioCmd::SlotParam {
@@ -1072,7 +1069,6 @@ impl FakeRadio {
                 .fold(0, |m, i| m | 1 << i),
             first: watch::aprs_first(),
             swap: 0,
-            keep_first: self.keep_first,
         };
         let out = self.watcher.tick(now, &cfg, sq, self.live.tx.keyed);
         // BCR-24: the broadcast plays while no slot is heard, and 2 s after one goes quiet; a muted broadcast slot
