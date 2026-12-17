@@ -27,12 +27,14 @@ pub struct Log {
     pub filter: u8,
     /// The detail of the selected event (C2).
     pub detail: bool,
+    pub armed: u8,
 }
 
 crate::screens::shared::mix_fields!(Log {
     cur,
     filter,
-    detail
+    detail,
+    armed
 });
 
 impl Log {
@@ -41,6 +43,7 @@ impl Log {
             cur: Cursor::default(),
             filter: 0,
             detail: false,
+            armed: 0,
         }
     }
 
@@ -99,31 +102,137 @@ impl View for Log {
         let n = d.events();
         let k = keep(store, self.src());
         let sel = d.event(self.cur.sel).filter(|_| k(self.cur.sel));
+
+        if e.key == Key::Star
+            && e.press == Short
+            && self.src() == Some(Src::Pocsag)
+        {
+            if let (Some(ev), Some(seq)) =
+                (sel, d.event_seq(self.cur.sel))
+            {
+                if self.armed == 1
+                    && app.pager_delete_seq == seq
+                {
+                    if d.request(Op::DeleteEvent(seq)) {
+                        app.log_unread = app.log_unread
+                            .saturating_sub(ev.unread as u8);
+                        app.pages_unread = app.pages_unread
+                            .saturating_sub(ev.unread as u8);
+                        app.pages_gone(1);
+                        app.show_toast(
+                            b"Pager", b"Delete requested", false
+                        );
+                        app.pager_delete_seq = u32::MAX;
+                        app.screen = Screen::Log(Log {
+                            armed: 0, ..self
+                        });
+                    } else {
+                        app.show_toast(
+                            b"Pager", b"Delete refused", false
+                        );
+                    }
+                } else {
+                    app.pager_delete_seq = seq;
+                    app.show_toast(
+                        b"Delete page?", b"* again", false
+                    );
+                    app.screen = Screen::Log(Log {
+                        armed: 1, ..self
+                    });
+                }
+            }
+            return;
+        }
+
+        let mut current = self;
+
+        if current.armed != 0
+            && !matches!(
+                (e.key, e.press),
+                (Key::Star, Short | Long | LongUp)
+            )
+        {
+            app.pager_delete_seq = u32::MAX;
+            current.armed = 0;
+        }
+
+        if e.key == Key::Star
+            && e.press == Long
+            && !current.detail
+            && current.src() == Some(Src::Pocsag)
+        {
+            if current.armed == 2 {
+                let mut unread = 0u8;
+                let mut pages = 0u16;
+
+                for i in 0..n {
+                    if let Some(h) = d.event_head(i) {
+                        if h.src == Src::Pocsag && !h.part {
+                            pages = pages.saturating_add(1);
+                            unread = unread
+                                .saturating_add(h.unread as u8);
+                        }
+                    }
+                }
+
+                if d.request(Op::ClearSrc(Src::Pocsag)) {
+                    app.log_unread =
+                        app.log_unread.saturating_sub(unread);
+                    app.pages_unread =
+                        app.pages_unread.saturating_sub(unread);
+                    app.pages_gone(pages);
+                    app.show_toast(
+                        b"POCSAG", b"Delete requested", false
+                    );
+                } else {
+                    app.show_toast(
+                        b"POCSAG", b"Delete refused", false
+                    );
+                }
+
+                app.pager_delete_seq = u32::MAX;
+                current.armed = 0;
+                current.cur = Cursor::default();
+            } else {
+                app.pager_delete_seq = u32::MAX;
+                app.show_toast(
+                    b"Delete all?", b"Hold * again", false
+                );
+                current.armed = 2;
+            }
+
+            app.screen = Screen::Log(current);
+            return;
+        }
+
+        if current.armed != self.armed {
+            app.screen = Screen::Log(current);
+        }
         match (e.key, e.press) {
             (Key::Up | Key::Down, Short | Repeat) => {
-                self.knob(app, if e.key == Key::Up { -1 } else { 1 }, store)
+                current.knob(app, if e.key == Key::Up { -1 } else { 1 }, store)
             }
-            (Key::Left | Key::Right, Short | Repeat) if !self.detail => {
+            (Key::Left | Key::Right, Short | Repeat) if !current.detail => {
                 // INBOX-9: filter by source
-                let filter = (self.filter as i32 + if e.key == Key::Right { 1 } else { -1 })
+                let filter = (current.filter as i32 + if e.key == Key::Right { 1 } else { -1 })
                     .rem_euclid(Src::ALL.len() as i32 + 1) as u8;
-                let s = Log { filter, ..self };
+                let s = Log { filter, ..current };
                 app.screen = Screen::Log(Log {
                     cur: Cursor::first(n, &keep(store, s.src())),
                     ..s
                 });
             }
             (Key::Left | Key::Right, Short | Repeat) => {
-                self.knob(app, if e.key == Key::Right { 1 } else { -1 }, store)
+                current.knob(app, if e.key == Key::Right { 1 } else { -1 }, store)
             }
-            (Key::Menu, Short) if !self.detail && sel.is_some() => {
+            (Key::Menu, Short) if !current.detail && sel.is_some() => {
                 d.request(Op::Read(self.cur.sel));
                 if let Some(e) = sel {
                     app.event_read(&e); // INBOX-7, DEC-22
                 }
                 app.screen = Screen::Log(Log {
                     detail: true,
-                    ..self
+                    ..current
                 });
             }
             // INBOX-10: Go
@@ -131,10 +240,10 @@ impl View for Log {
                 Some(e) if e.freq != 0 => app.go_freq(e.freq),
                 _ => {}
             },
-            (Key::Exit, Short) if self.detail => {
+            (Key::Exit, Short) if current.detail => {
                 app.screen = Screen::Log(Log {
                     detail: false,
-                    ..self
+                    ..current
                 })
             }
             (Key::Exit, Short) => app.back(),

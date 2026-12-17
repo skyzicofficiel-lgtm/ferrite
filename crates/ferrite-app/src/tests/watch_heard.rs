@@ -85,6 +85,7 @@ impl Radio {
             scan: 0,
             first: false,
             swap: 0,
+            keep_first: false,
         };
         let sq = self.on_chip.map(|o| o.is_some_and(|s| heard & 1 << s != 0));
         let out = self.w.tick(t.t, &cfg, sq, false);
@@ -296,7 +297,7 @@ fn squelch_setting_from_a_0_9_4_record_is_chip() {
                 - 9
                 - 20
                 - crate::persist::PERMIT_BYTES
-                - crate::persist::KEYS_DIM_AF_BYTES - 9],
+                - crate::persist::KEYS_DIM_AF_BYTES - 12],
         )); // 0.9.4's ended before 0 9 5's byte, 0.9.6's Tracker and KISS port, its mark, 0 4 2 5, ACARS's frequency, the tool, 0 7 1 2, 0 7 3 4, the e-mail's rest (20) and the talk permit
         assert!(
             !b.sq_soft,

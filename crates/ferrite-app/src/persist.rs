@@ -213,7 +213,7 @@ macro_rules! settings_fields {
             tx_hpf, preemph, rx_hpf, deemph, spk_gain,
             // 0.9.15's block (TONE-21.5's 0 7 5 8, SND-16's 0 7 5 9): new bytes go after it
             permit_vol, rx_gate,
-            meter_style, tx_view, iss_auto, popup_s, auto_sat, auto_sstv,
+            meter_style, tx_view, iss_auto, popup_s, auto_sat, auto_sstv, smeter_mix, pager_name, page_ttl,
         } }
     };
 }
@@ -777,7 +777,7 @@ mod tests {
     /// (DEC-23), the ACARS frequency (ACARS-3) and the tool to reopen (BOOT-19); then 0 7 1 2's colour (DISP-18.2); then 0 7 3 4's airband
     /// display (VFO-18.3); then the e-mail's characters 21 to 40 (SETUP-11, ferrite#378); then 0 7 5 7's talk
     /// permit (TONE-21); then PTT B, Dim and the audio filters (KEY-7.7, DISP-15.8, SND-15), last.
-    const VDP_BYTES: usize = 9;
+    const VDP_BYTES: usize = 12;
     const AFTER_SPARE: usize = 28 + EMAIL_MORE + PERMIT_BYTES + KEYS_DIM_AF_BYTES + VDP_BYTES;
 
     /// The bytes of the e-mail's rest at the record's end (SETUP-11, ferrite#378).

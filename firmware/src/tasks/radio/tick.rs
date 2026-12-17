@@ -618,6 +618,7 @@ impl Radio {
             scan: self.range_scans(),
             first: watch::aprs_first(),
             swap: self.swap,
+            keep_first: self.keep_first,
         };
         let keyed = self.path.keyed().is_some();
         // WATCH-17.5: a chip whose own squelch bit reads open with stock's count running keeps its turn

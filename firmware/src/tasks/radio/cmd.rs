@@ -213,6 +213,7 @@ impl Radio {
             | RadioCmd::ScanEntryTx { .. } => {}
             RadioCmd::SlotParam { slot, param, value } => self.param(slot, param, value),
             RadioCmd::Watch(m) => self.watch_set = m,
+            RadioCmd::KeepFirst(on) => self.keep_first = on,
             RadioCmd::Sonde(v) => {
                 let was = self.sonde_on;
                 self.sonde_on = v != 0;

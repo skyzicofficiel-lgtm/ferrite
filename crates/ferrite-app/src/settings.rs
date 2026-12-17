@@ -113,10 +113,9 @@ pub const SCAN_PRIOS: u8 = 6;
 pub const UNITS: ferrite_core::strtab::List =
     ferrite_core::strtab::List("Metric\0Imperial\0Nautical\0");
 pub const LAYOUTS: ferrite_core::strtab::List =
-    ferrite_core::strtab::List("Watch\0Single + scope\0Watch + activity\0");
-pub const THEMES: ferrite_core::strtab::List =
-    ferrite_core::strtab::List("Dark\0Daylight\0Night red\0Cyberpunk\0Colour\0");
-const _: () = assert!(THEMES.len() as u8 == ferrite_ui::theme::COLOR + 1);
+    ferrite_core::strtab::List("Watch\0Single + scope\0Watch + activity\0Single + meter\0");
+pub const THEMES: ferrite_core::strtab::List = ferrite_core::strtab::List("Dark\0Daylight\0Night red\0Cyberpunk\0Colour\0Yaesu\0Marine\0Kenwood\0Yellow/black\0Orange\0Graphite\0Emerald\0Green LCD\0Orange LCD\0Sky LCD\0");
+const _: () = assert!(THEMES.len() as u8 == ferrite_ui::theme::LCD_SKY + 1);
 /// 0 7 1 2's choices (DISP-18.2): the Colour theme's colours, in [`ferrite_ui::theme::COLORS`]' order.
 pub const COLORS: ferrite_core::strtab::List = ferrite_core::strtab::List(
     "Phosphor\0Amber\0Aurora\0Ice\0Plasma\0Neon\0Xenon\0Sodium\0Radium\0Ultraviolet\0",
@@ -139,6 +138,11 @@ pub const KISS_PORTS: [&str; 3] = ["Off", "Cable", "Bluetooth"];
 /// 0 5 3's values (APRS-29.2): what slot C does for APRS. Off, Tracker (beacons only), On (APRS mode), KISS (a TNC
 /// for an app, on 0 5 8's port).
 /// 0 4 2 5 (DEC-23): the speeds the chip's modem receives.
+
+pub const PAGE_TTLS: ferrite_core::strtab::List =
+    ferrite_core::strtab::List("Off\01 min\05 min\015 min\030 min\0");
+pub const PAGE_TTL_MIN: [u32; 5] = [0, 1, 5, 15, 30];
+
 pub const PAGER_SPEEDS: ferrite_core::strtab::List =
     ferrite_core::strtab::List("1200\x002400\x00512\0");
 pub const APRS_MODES: [&str; 5] = ["Off", "Tracker", "On", "KISS", "Pager"];
@@ -160,12 +164,15 @@ pub const FM_STEPS: [(u16, &str); 3] = [(5, "50 kHz"), (10, "100 kHz"), (20, "20
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Settings {
+    pub smeter_mix: bool,
     pub meter_style: u8,
     pub tx_view: u8,
     pub iss_auto: bool,
     pub popup_s: u8,
     pub auto_sat: u32,
     pub auto_sstv: bool,
+    pub pager_name: bool,
+    pub page_ttl: u8,
     /// 0 8 6 1, capitals (SETUP-12).
     pub callsign: Text<10>,
     /// The owner card (SETUP-11): name, phone, e-mail. Entered on the radio only in setup page 4, then edited
@@ -619,12 +626,15 @@ impl Settings {
     }
 
     pub const DEFAULT: Settings = Settings {
+        smeter_mix: false,
         meter_style: 0,
         tx_view: 0,
         iss_auto: false,
         popup_s: 5,
         auto_sat: 25544,
         auto_sstv: false,
+        pager_name: true,
+        page_ttl: 4,
         callsign: Text::EMPTY,
         owner: [Text::EMPTY; 3],
         boot_card: false,

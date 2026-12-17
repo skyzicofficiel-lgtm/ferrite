@@ -4550,7 +4550,7 @@ fn speaker_mic_gain_is_its_own_setting() {
     assert_eq!((got.mic_gain, got.spk_gain), (7, 12));
     let mut old = crate::settings::Settings::DEFAULT;
     old.load(&mut SliceSource(
-        &v.0[..v.0.len() - crate::persist::SPK_GAIN_BYTES - crate::persist::BYTES_0915 - 9],
+        &v.0[..v.0.len() - crate::persist::SPK_GAIN_BYTES - crate::persist::BYTES_0915 - 12],
     ));
     assert_eq!(
         (old.mic_gain, old.spk_gain, old.deemph),

@@ -551,6 +551,7 @@ pub struct Sample {
     /// Events logged since (DTMF heard, [`Sample::log_dtmf`]), newest first, ahead of the sample's.
     logged: Cell<u16>,
     events_cleared: Cell<bool>,
+    events_deleted: Cell<u32>,
     msgs_read: Cell<u32>,
     /// APRS-6.4: messages to everyone, put here by tests (none in the simulators' sample data).
     notes: Cell<[Option<crate::data::Notice>; crate::aprs_live::NOTICES]>,
@@ -684,6 +685,7 @@ impl Sample {
             events_read: Cell::new(0),
             logged: Cell::new(0),
             events_cleared: Cell::new(false),
+            events_deleted: Cell::new(0),
             msgs_read: Cell::new(0),
             notes: Cell::new([None; crate::aprs_live::NOTICES]),
             msgs_del: Cell::new(0),
@@ -982,7 +984,10 @@ impl Data for Sample {
             }
     }
     fn event(&self, i: u16) -> Option<Event> {
-        if i >= self.events() {
+        if i >= self.events()
+            || self.event_seq(i).is_some_and(|seq|
+                seq < 32 && self.events_deleted.get() & (1u32 << seq) != 0)
+        {
             return None;
         }
         let n = self.logged.get();
@@ -1278,6 +1283,42 @@ impl Data for Sample {
             Op::ClearLog => {
                 self.events_cleared.set(true);
                 true
+            }
+            Op::DeleteEvent(seq) => {
+                if seq >= 32 || !(0..self.events()).any(|i| self.event_seq(i) == Some(seq) && self.event(i).is_some()) {
+                    false
+                } else {
+                    self.events_deleted.set(self.events_deleted.get() | (1u32 << seq));
+                    true
+                }
+            }
+            Op::ClearSrc(src) => {
+                let mut ok = true;
+                for i in 0..self.events() {
+                    if self.event(i).is_some_and(|e| e.src == src) {
+                        if let Some(seq) = self.event_seq(i) {
+                            if !self.request(Op::DeleteEvent(seq)) {
+                                ok = false;
+                            }
+                        }
+                    }
+                }
+                ok
+            }
+            Op::ClearSrcOlder(src, secs) => {
+                let mut ok = true;
+                for i in 0..self.events() {
+                    if let Some(e) = self.event(i) {
+                        if e.src == src && e.ago_s != crate::data::AGO_UNKNOWN && e.ago_s >= secs {
+                            if let Some(seq) = self.event_seq(i) {
+                                if !self.request(Op::DeleteEvent(seq)) {
+                                    ok = false;
+                                }
+                            }
+                        }
+                    }
+                }
+                ok
             }
             Op::MessagesReadAll => {
                 self.msgs_read.set(u32::MAX);

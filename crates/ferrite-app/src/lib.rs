@@ -33,6 +33,7 @@ pub mod chanscan;
 pub mod chfield;
 pub mod data;
 pub mod gpsdata;
+pub mod groupwatch;
 pub mod keys;
 pub mod lights;
 pub mod link;
@@ -330,6 +331,8 @@ pub struct App {
     inbox: u8,
     /// DEC-22, INBOX-3.1: unread pages, which count in the mail badge beside the messages ([`App::badge`]).
     pub(crate) pages_unread: u8,
+    pub(crate) pager_delete_seq: u32,
+    page_sweep: u16,
     /// CHAN-11.1: the channel last used in each of the most recent zones, newest first: (zone, place, channel
     /// number), the number u16::MAX for none ([`screens::home::ZONE_LAST`]).
     pub(crate) zone_last: [(crate::chan::ZoneId, u16, u16); screens::home::ZONE_LAST],
@@ -484,6 +487,7 @@ pub struct App {
     scan_hit: [Freq10; SLOTS],
     /// Slots with monitor latched (SIDE1 tap): MON on the card.
     pub(crate) monitor: u8,
+    pub(crate) group_watch: Option<groupwatch::GroupWatch>,
     /// SQL-9.1: the slot (plus 1; 0 none) whose squelch SIDE1 held alone opened, closed when SIDE1 is let go.
     pub(crate) mon_held: u8,
     /// Quick mute (\* on home, HOME-15): slots received but never heard, a bit per slot. RAM only.
@@ -569,6 +573,8 @@ impl App {
             group_rows: [0; screens::groups::MEMO_BYTES],
             inbox: 0,
             pages_unread: 0,
+            pager_delete_seq: u32::MAX,
+            page_sweep: u16::MAX,
             zone_last: [(0, 0, u16::MAX); screens::home::ZONE_LAST],
             msg_pages: (u32::MAX, 0, 0),
             pages_boot: 0,
@@ -643,6 +649,7 @@ impl App {
             heard: [0; SLOTS],
             last_rx: (0xFF, 0, 0, i16::MIN),
             monitor: 0,
+            group_watch: None,
             mon_held: 0,
             mute: ((set.aprs_mode && set.aprs_mute) as u8) << aprs::APRS_SLOT, // APRS-15.2: muted at power on in APRS mode
             off: 0,
@@ -1632,6 +1639,7 @@ impl App {
 
     /// Time passes: long presses and repeats, toasts, undo, timeouts; and the latest snapshot.
     pub fn tick(&mut self, now: u32, live: &LiveAll, store: &impl ChannelStore) {
+        self.page_sweep_tick(now, store);
         self.radio.refusals_seen = live.tx.refusals; // TX-50
         self.tick_keys(now, store);
         if core::mem::take(&mut self.pack_notice_due) {
@@ -1648,6 +1656,7 @@ impl App {
         local::tick(self, store); // CHAN-34: before anything steps through a slot's zone
                                   // Channel scans in the Radio task: their set going out, and the frequencies it asks for.
         chanscan::feed(self, store);
+        groupwatch::tick(self);
         chanscan::answer(self, live, store);
         self.lights_tick(now, live);
         self.lpm_tick(); // PWR-24
@@ -1712,6 +1721,7 @@ impl App {
             self.show_toast(b"Watch off", b"HF needs the relay", false); // WATCH-11.2
         }
         (self.rx_mask, self.scan_mask, self.relay_mask) = (rx, scan, relay);
+        groupwatch::follow(self, rx);
         if let Some(t) = self.toast.filter(|t| after(now, t.until)) {
             self.toast = None;
             self.drawn.popup_gone |= t.center;
@@ -1784,6 +1794,56 @@ impl App {
         screens::qmenu::expire(self); // HOME-17: 5 s idle, dark, locked or away from home
         self.acars_scan_tick(live, store); // ACARS-12
         self.reconcile_mode(); // MODE-2: however the screen or a setting changed
+    }
+
+    fn page_sweep_tick(&mut self, now: u32, store: &impl ChannelStore) {
+        let minute = (now / 60_000) as u16;
+
+        if self.page_sweep == minute {
+            return;
+        }
+
+        // Premier passage : initialisation sans suppression.
+        if self.page_sweep == u16::MAX {
+            self.page_sweep = minute;
+            return;
+        }
+
+        let ttl = crate::settings::PAGE_TTL_MIN
+            [self.set.page_ttl as usize % crate::settings::PAGE_TTL_MIN.len()];
+
+        // Off : conserver toutes les pages.
+        if ttl == 0 {
+            self.page_sweep = minute;
+            return;
+        }
+
+        let secs = ttl * 60;
+        let data = store.data();
+
+        let mut unread = 0u8;
+        let mut old = 0u16;
+
+        for i in 0..data.events() {
+            if let Some(e) = data.event(i) {
+                if e.src == crate::data::Src::Pocsag && e.ago_s != crate::data::AGO_UNKNOWN && e.ago_s >= secs {
+                    old = old.saturating_add(1);
+                    unread = unread.saturating_add(e.unread as u8);
+                }
+            }
+        }
+
+        if old == 0
+            || data.request(crate::data::Op::ClearSrcOlder(
+                crate::data::Src::Pocsag,
+                secs,
+            ))
+        {
+            self.page_sweep = minute;
+            self.log_unread = self.log_unread.saturating_sub(unread);
+            self.pages_unread = self.pages_unread.saturating_sub(unread);
+            self.pages_boot = self.pages_boot.saturating_sub(old);
+        }
     }
 
     fn tick_keys(&mut self, now: u32, store: &impl ChannelStore) {

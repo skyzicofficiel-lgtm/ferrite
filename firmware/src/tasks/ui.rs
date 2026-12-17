@@ -828,6 +828,9 @@ pub async fn task() {
     // PWR-26.3: when the governor last had a reason for the build's speed.
     let mut clock_high_at = 0u32;
     let mut house_at = 0u32; // PWR-26.15
+    // VDP: sauvegarde automatique differee des parametres.
+    let mut settings_dirty_at: Option<u32> = None;
+    let mut settings_save_at = 0u32;
                              // SAFE-8.4 (#559): when a redraw at 24 MHz was last slow (the governor's slow reason), and the switches put off
                              // by a port still sending, last seen.
     let mut slow_at: Option<u32> = None;
@@ -1903,6 +1906,25 @@ pub async fn task() {
             crate::chan::SONDE_DONES.load(Relaxed),
         );
         app.tick(now_ms(), &live, store);
+
+        // VDP: sauvegarder les reglages sans attendre l'extinction.
+        let save_now = now_ms();
+
+        if store.unsaved(&app) {
+            let since = settings_dirty_at.get_or_insert(save_now);
+
+            if save_now.wrapping_sub(*since) >= 5_000
+                && save_now.wrapping_sub(settings_save_at) >= 30_000
+                && store.idle()
+            {
+                if store.flush(&app) {
+                    settings_save_at = save_now;
+                    settings_dirty_at = None;
+                }
+            }
+        } else {
+            settings_dirty_at = None;
+        }
         #[cfg(feature = "bench")]
         PASS[7].fetch_add(crate::hal::time::cycles().wrapping_sub(tc), Relaxed);
         // SAT-6: satellite passes predicted in time slices of SAT_SLICE_US between keys and redraws (CPU-bound, not

@@ -659,7 +659,14 @@ fn aprs_card(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, s: u8, y: i32
         }
         if app.dirty(R_FREQ + p, Mix::new().h(&f).h(&cnt).h(&hr).get()) {
             canvas::banded(lcd, 14, y + 26, 212, 25, SURFACE, |lcd| {
-                lcd.text4_rows(
+                if k.holder == Holder::Pager && app.set.pager_name {
+                    w::field(
+                        lcd, 15, 130, y + 26, y + 51, y + 47,
+                        b"POCSAG",
+                        const { &w::st(&UI_15B, TEXT, SURFACE, Align::Left) },
+                    );
+                } else {
+                    lcd.text4_rows(
                     15,
                     y + 47,
                     fb.as_bytes(),
@@ -668,7 +675,8 @@ fn aprs_card(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, s: u8, y: i32
                     SURFACE,
                     y + 26,
                     y + 51,
-                );
+                    );
+                }
                 w::field(
                     lcd,
                     226 - hw - cw,
@@ -1076,6 +1084,16 @@ impl View for Home {
                 // row the hint bar names, one more OK runs it; a digit opens its row (OK 1: messages); 0 there is
                 // still the full menu (MENU-25), so MENU 0 paths work as ever.
                 // DEC-21: in Pager mode the pager list, on Pages
+                (Key::VfoMem, Short) if app.pager_on() => {
+                    app.set.pager_name = !app.set.pager_name;
+                    let text: &[u8] = if app.set.pager_name {
+                        b"Shows POCSAG"
+                    } else {
+                        b"Shows the frequency"
+                    };
+                    app.show_toast(b"Slot C", text, false);
+                    return;
+                }
                 (Key::Menu, Short | Long) if app.pager_on() => {
                     return app.open_screen(Screen::Options(super::opts::Options {
                         of: super::opts::Of::PagerCard,
@@ -1129,6 +1147,10 @@ impl View for Home {
             }
         }
         match (e.key, e.press) {
+            (Key::Digit(4), Short) if big => {
+                app.keys.used(Key::Side(2));
+                crate::groupwatch::toggle(app, store);
+            }
             (Key::Up | Key::Down, Short | Repeat) if app.keys.is_held(Key::Side(1)) => {
                 super::squelch::step(app, if e.key == Key::Up { 1 } else { -1 })
             }
@@ -1327,6 +1349,7 @@ fn render(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>) {
         crate::lpm::HOME_LOW_POWER => return super::lowpower::render(app, lcd, cx), // PWR-24.7
         1 => return super::layouts::single(app, lcd, cx),
         2 => return super::layouts::activity(app, lcd, cx),
+        3 => return super::meterhome::render(app, lcd, cx),
         _ => {}
     }
     // The large card moved (SLOT): the gaps between cards moved too, so clear them and draw every card again;

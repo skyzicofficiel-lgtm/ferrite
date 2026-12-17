@@ -623,7 +623,7 @@ impl View for Setup {
                         196,
                         212,
                         208,
-                        LAYOUTS.at(layout as usize % 3).as_bytes(),
+                        LAYOUTS.at(layout as usize % LAYOUTS.len()).as_bytes(),
                         const { &w::st(&UI_12, TEXT, BG, Align::Center) },
                     );
                 }
@@ -757,7 +757,7 @@ fn summary(app: &App, n: u16) -> [Buf<32>; 7] {
     let _ = uwrite!(
         v[4],
         "{} \u{b7} {}",
-        LAYOUTS.at(s.layout as usize % 3),
+        LAYOUTS.at(s.layout as usize % LAYOUTS.len()),
         THEMES.at(s.theme as usize % THEMES.len())
     );
     let mut bs = Buf::<16>::new();
@@ -836,7 +836,7 @@ impl Setup {
             Ask::Look => {
                 row(
                     b"Home",
-                    LAYOUTS.at(app.set.layout as usize % 3).as_bytes(),
+                    LAYOUTS.at(app.set.layout as usize % LAYOUTS.len()).as_bytes(),
                     self.row == 0,
                 );
                 row(

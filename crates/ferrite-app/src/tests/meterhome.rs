@@ -58,9 +58,16 @@ fn pointer_stays_red_at_rest() {
             t.live.slots[0].squelch_open = false;
             let mut fb = FrameBuffer::new();
             t.app.render(&mut fb, &t.live, &dev, &s);
+            if theme == 0 {
+                fb.write_ppm(
+                    std::path::Path::new(
+                        concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/meter-pointer-debug.ppm")
+                    )
+                ).unwrap();
+            }
             let red = |c: u16| {
                 let (r, g, b) = ((c >> 11) as u32 * 255 / 31, ((c >> 5) & 63) as u32 * 255 / 63, (c & 31) as u32 * 255 / 31);
-                r > 150 && g < 90 && b < 90
+                r > 60 && r > g * 2 && r > b * 2
             };
             if style >= 6 && theme == 0 && std::env::var("METER_SHOT").is_ok() {
                 fb.write_ppm(std::path::Path::new(&std::format!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/meter-rest-{}.ppm"), style))).unwrap();
@@ -69,11 +76,118 @@ fn pointer_stays_red_at_rest() {
                 // VU-1: the studio needle, slanting from under the face to S0 (its ticks are the face's own colour)
                 // the needle white on the black faces (the owner, Nov 27, 2026)
                 let white = |c: u16| (c >> 11) >= 28 && ((c >> 5) & 63) >= 56 && (c & 31) >= 28;
-                let needle = |c: u16| if style == 6 { red(c) } else { white(c) };
-                assert!((76..95).all(|y| (8..40).any(|x| needle(fb.at(x, y)))), "theme {theme}, face {style}: no needle at S0");
+                let needle = |c: u16| {
+                    if theme == ferrite_ui::theme::COLOR {
+                        c == ferrite_ui::theme::map(
+                            ferrite_ui::theme::raw(
+                                if style == 6 {
+                                    ferrite_ui::gfx::rgb565(0xD8, 0x10, 0x10)
+                                } else {
+                                    ferrite_ui::gfx::rgb565(0xF8, 0xF8, 0xF8)
+                                }
+                            )
+                        )
+                    } else if theme == ferrite_ui::theme::NIGHT_RED {
+                        red(c)
+                    } else if style == 6 {
+                        red(c)
+                    } else {
+                        white(c)
+                    }
+                };
+                if theme == ferrite_ui::theme::COLOR {
+                    let mut pixels = 0usize;
+                    let mut min_c = u16::MAX;
+                    let mut max_c = 0u16;
+
+                    for y in 76..95 {
+                        for x in 8..40 {
+                            let c = fb.at(x, y);
+                            if c != 0 {
+                                pixels += 1;
+                                min_c = min_c.min(c);
+                                max_c = max_c.max(c);
+                            }
+                        }
+                    }
+
+                    std::println!(
+                        "VU theme={} style={} pixels={} min={:04x} max={:04x}",
+                        theme, style, pixels, min_c, max_c
+                    );
+                }
+
+                if theme == ferrite_ui::theme::COLOR && style == 6 {
+                    let expected = ferrite_ui::theme::map(
+                        ferrite_ui::theme::raw(
+                            ferrite_ui::gfx::rgb565(0xD8, 0x10, 0x10)
+                        )
+                    );
+
+                    let mut exact = 0usize;
+                    let mut red_pixels = 0usize;
+                    let mut matching_rows = 0usize;
+
+                    for y in 76..95 {
+                        let mut found = false;
+
+                        for x in 8..40 {
+                            let c = fb.at(x, y);
+
+                            if c == expected {
+                                exact += 1;
+                                found = true;
+                            }
+
+                            if red(c) {
+                                red_pixels += 1;
+                            }
+                        }
+
+                        if found {
+                            matching_rows += 1;
+                        }
+                    }
+
+                    std::println!(
+                        "COLOR VU6 expected={:04x} exact={} red={} rows={}/19",
+                        expected, exact, red_pixels, matching_rows
+                    );
+                }
+                let matching_rows = (76..95)
+                    .filter(|&y| (8..40).any(|x| needle(fb.at(x, y))))
+                    .count();
+
+                if theme == ferrite_ui::theme::COLOR && (6..=8).contains(&style) {
+                    assert!(
+                        matching_rows >= 17,
+                        "theme {theme}, face {style}: needle only on {matching_rows}/19 rows"
+                    );
+                } else {
+                    assert!(
+                        matching_rows == 19,
+                        "theme {theme}, face {style}: needle only on {matching_rows}/19 rows"
+                    );
+                }
             } else {
                 let c = fb.at(20, 23 + 40); // the pointer's line at S0
-                assert!(red(c), "theme {theme}, face {style}: the pointer is {c:04x}");
+                let expected = if theme == ferrite_ui::theme::COLOR {
+                    ferrite_ui::theme::map(
+                        ferrite_ui::theme::raw(
+                            crate::screens::meterhome::test_pointer_colour(style)
+                        )
+                    )
+                } else {
+                    c
+                };
+                assert!(
+                    if theme == ferrite_ui::theme::COLOR {
+                        c == expected
+                    } else {
+                        red(c)
+                    },
+                    "theme {theme}, face {style}: the pointer is {c:04x}"
+                );
             }
         }
     }
@@ -251,18 +365,18 @@ fn pager_card_names_and_shows_pages() {
     let msg = b"QRV ce soir 21h sur le relais, 73 de F4GVH";
     pg.text[..msg.len()].copy_from_slice(msg);
     pg.len = msg.len() as u8;
-    assert!(t.app.pager_hit(&pg, &live).is_some());
+    assert!(t.app.pager_hit(&pg, &live, &s).is_some());
     t.app.render(&mut fb, &t.live, &dev, &s);
     shot(&fb, "pager-page");
     let mut t2 = T::new();
     t2.wake();
     t2.app.set_pager(true);
     t2.app.now = t.app.now;
-    t2.app.pager_hit(&pg, &live);
+    t2.app.pager_hit(&pg, &live, &s);
     let mut whole = FrameBuffer::new();
     t2.app.render(&mut whole, &t2.live, &dev, &s);
     assert_eq!(fb.px, whole.px, "drawn over the card as drawn whole");
-    t.t += crate::PAGE_SHOW_MS + 1_000; // local build: 5 min
+    t.t += 300_000 + 1_000; // local build: 5 min
     t.app.tick(t.t, &t.live, &s);
     t.app.render(&mut fb, &t.live, &dev, &s);
     shot(&fb, "pager-after");

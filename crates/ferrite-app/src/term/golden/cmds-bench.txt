@@ -232,7 +232,7 @@
   = 0 7 1 1 Theme: Night red
 > set 0 7 1 purple
   writes true
-  ! Theme: one of Night red, Cyberpunk, Colour, Dark, Daylight
+  ! Theme: one of Night red, Cyberpunk, Colour, Yaesu, Marine, Kenwood, Yellow/black, Orange, Graphi
 > set 0 7 1
   writes true
   ! set needs a value, e.g. set 0 7 1 Dark
@@ -304,7 +304,7 @@
   ! a menu number from MENU, e.g. 0 7 1 (Theme)
 > set 0 7 2 10
   writes true
-  ! Layout: one of Watch, Single + scope, Watch + activity
+  ! Layout: one of Watch, Single + scope, Watch + activity, Single + meter
 > set 0 1 1 Off
   writes true
   = 0 1 1 Watch: Off

@@ -228,8 +228,15 @@ fn ram_is_small() {
     // Speaker mic gain in the settings (VOX-15.4: 1 byte), 8 with padding, to 2536
     // VDP 0.9.15 : RS41, satellite et SSTV.
 // Budget valide avec stackcheck (marge mesuree : 4760 octets).
-assert!(n <= 2688, "App is {n} bytes");
+assert!(n <= 2696, "App is {n} bytes");
     let s = core::mem::size_of::<crate::settings::Settings>();
+
+    std::println!(
+        "RAM POCSAG: Option<u32>={} u16={} u32={}",
+        core::mem::size_of::<Option<u32>>(),
+        core::mem::size_of::<u16>(),
+        core::mem::size_of::<u32>(),
+    );
     std::println!("Settings: {s} bytes");
     assert!(s <= 512, "Settings is {s} bytes");
 }
@@ -1504,6 +1511,7 @@ mod sat;
 mod slot_off;
 /// PTT during an SSTV picture going out (SSTV-5.6, TX-24.2).
 mod decode;
+mod meterhome;
 mod sstv_ptt;
 /// The store traits' defaults, Recent and the small records.
 mod store;

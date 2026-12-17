@@ -113,6 +113,7 @@ pub struct Cfg {
     pub first: bool,
     /// TERM-29.4 (a bench test, the fox-hunt measurement): slots received on the other band's chip, a bit each.
     pub swap: u8,
+    pub keep_first: bool,
 }
 
 /// What to do now.
@@ -186,6 +187,7 @@ pub struct Watch {
     last: [u8; 2],
     /// APRS-21.4: when the APRS slot's last data frame ended ([`Watch::after_tx`]).
     after_tx: Option<u32>,
+    owner: Option<u8>,
     /// WATCH-17.5: each chip's squelch rising ([`Watch::rising`]).
     rising: [bool; 2],
 }
@@ -208,6 +210,7 @@ impl Watch {
             got: [0; 2],
             last: [0; 2],
             after_tx: None,
+            owner: None,
             rising: [false; 2],
         }
     }
@@ -485,12 +488,20 @@ impl Watch {
                 s
             }
         };
-        out.audio = if heard(active) {
+        let first = if heard(active) {
             Some(active)
         } else {
             (0..SLOTS as u8).find(|&s| s != active && heard(s))
-        }
-        .map(via);
+        };
+
+        let pick = if c.keep_first {
+            self.owner.filter(|&s| heard(s)).or(first)
+        } else {
+            first
+        };
+
+        self.owner = pick.filter(|_| c.keep_first);
+        out.audio = pick.map(via);
         out
     }
 }
@@ -779,6 +790,7 @@ mod tests {
             scan: 0,
             first: false,
             swap: 0,
+            keep_first: false,
         };
         let mut w = Watch::new();
         w.open = 0b101;
@@ -813,6 +825,7 @@ mod tests {
             scan: 0,
             first: false,
             swap: 0,
+            keep_first: false,
         };
         let (mut w, mut clock) = (Watch::new(), TurnClock::new());
         let mut run = |from: u32, to: u32, clock: &mut TurnClock| {
@@ -911,6 +924,7 @@ mod tests {
             scan: 0,
             first: false,
             swap: 0,
+            keep_first: false,
         }
     }
 
@@ -1060,6 +1074,7 @@ mod tests {
             scan: 0,
             first: false,
             swap: 0,
+            keep_first: false,
         };
         assert_eq!(w.tick(0, &c, [false; 2], false).chip, [Some(0), None]);
         c.freq[0] = mhz(446) + 47_500;
@@ -1489,6 +1504,7 @@ mod tests {
             scan: 0,
             first: false,
             swap: 0,
+            keep_first: false,
         };
         let (mut w, mut hop) = (Watch::new(), Hop::new());
         let mut path = None;
@@ -1529,6 +1545,7 @@ mod tests {
             scan: 0,
             first: false,
             swap: 0,
+            keep_first: false,
         };
         let (mut w, mut hop) = (Watch::new(), Hop::new());
         let (mut path, mut got) = (None, 0u32);
@@ -1678,6 +1695,7 @@ mod tests {
             scan: 0,
             first: false,
             swap: 0,
+            keep_first: false,
         };
         let (mut w, mut hop) = (Watch::new(), Hop::new());
         let mut path = None;
@@ -1796,6 +1814,7 @@ mod sim {
             scan: 0,
             first: false,
             swap: 0,
+            keep_first: false,
         }
     }
 
@@ -2334,7 +2353,8 @@ mod sim {
                 scan,
                 first: false,
                 swap: 0,
-            };
+            keep_first: false,
+        };
             let (mut started, mut ticked, mut steps, mut b, mut cturns) =
                 (0u64, 0u64, 0u32, 0u32, 0u32);
             let (mut path, mut last_c) = (None, None);
@@ -2438,6 +2458,7 @@ mod sim {
             scan: 0,
             first: false,
             swap: 0,
+            keep_first: false,
         };
         let a = Carrier {
             freq: PMR1,

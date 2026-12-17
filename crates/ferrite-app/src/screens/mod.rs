@@ -520,10 +520,12 @@ impl App {
     ) {
         if ferrite_ui::theme::get() != self.set.theme
             || ferrite_ui::theme::color() != self.set.theme_color
+            || ferrite_ui::theme::mix() != self.set.smeter_mix
         {
             // 0 7 1 1 or 0 7 1 2 changed (or the settings were loaded): everything again, in the new colours.
             ferrite_ui::theme::set(self.set.theme);
             ferrite_ui::theme::set_color(self.set.theme_color);
+            ferrite_ui::theme::set_mix(self.set.smeter_mix);
             self.drawn.screen = None;
             self.drawn.sbar = None;
         }

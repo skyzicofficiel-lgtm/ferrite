@@ -101,6 +101,8 @@ pub enum RadioCmd {
     VoxScreen(bool),
     /// Pause watching for this many seconds (WATCH-6, WATCH-16); 0 resumes it now.
     PauseWatch(u16),
+    /// VDP Group Watch: conserver le premier signal recu.
+    KeepFirst(bool),
     /// Key or unkey a slot (3 = the HF mode frequency), after the UI's checks; the Radio task checks again
     /// (TX-17) and answers in [`LiveAll::tx`].
     Transmit { slot: u8, on: bool },

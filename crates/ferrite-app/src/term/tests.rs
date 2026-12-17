@@ -712,7 +712,7 @@ fn set_short_forms() {
     for (cmd, says) in [
         (
             "set 0 7 1 d",
-            "Theme: one of Night red, Cyberpunk, Colour, Dark, Daylight",
+            "Theme: one of Night red, Cyberpunk, Colour, Yaesu, Marine",
         ),
         ("set 0 7 7 1 level", "Battery Save: one of"),
         ("set 0 7 7 1 4", "Battery Save: one of"),

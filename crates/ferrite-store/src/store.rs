@@ -2116,6 +2116,9 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
             Op::Wipe
             | Op::ReadAll
             | Op::ClearLog
+            | Op::DeleteEvent(_)
+            | Op::ClearSrcOlder(..)
+            | Op::ClearSrc(_)
             | Op::MessagesReadAll
             | Op::MessagesReadFrom(_)
             | Op::ClearMessages
@@ -2236,6 +2239,41 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
                 Ok(())
             }
             Op::ClearLog => self.events.clear(&self.f),
+            Op::DeleteEvent(seq) => {
+                self.events.mark(&self.f, seq, logs::EVENT_GONE, 0)
+            },
+            Op::ClearSrc(src) => {
+                for i in 0..self.events.len() {
+                    if let (Some(seq), Some(b)) =
+                        (self.events.seq(i), self.events.read(&self.f, i))
+                    {
+                        if b[logs::EVENT_GONE] != 0
+                            && logs::event_decode(&b, 0).src == src
+                        {
+                            self.events.mark(
+                                &self.f, seq, logs::EVENT_GONE, 0
+                            )?;
+                        }
+                    }
+                }
+                Ok(())
+            },
+            Op::ClearSrcOlder(src, secs) => {
+                for i in 0..self.events.len() {
+                    if let (Some(seq), Some(b)) =
+                        (self.events.seq(i), self.events.read(&self.f, i))
+                    {
+                        if b[logs::EVENT_GONE] != 0
+                            && logs::event_decode(&b, 0).src == src
+                            && self.events.ago(&b, self.clock()) != ferrite_app::data::AGO_UNKNOWN
+                            && self.events.ago(&b, self.clock()) >= secs
+                        {
+                            self.events.mark(&self.f, seq, logs::EVENT_GONE, 0)?;
+                        }
+                    }
+                }
+                Ok(())
+            },
             Op::ClearHeard => self.heard.clear(&self.f), // APRS-4: the stored rows too
             // APRS-46, INBOX-7.1: each unread message to us read, and its log entry (among the last 64) with it.
             Op::MessagesReadAll => {
@@ -3077,15 +3115,23 @@ impl<N: Nor, D: Data> Data for FlashStore<N, D> {
         self.events.len()
     }
     fn event(&self, i: u16) -> Option<Event> {
-        self.events
-            .read(&self.f, i)
-            .map(|b| logs::event_decode(&b, self.events.ago(&b, self.clock())))
+        let b = self.events.read(&self.f, i)?;
+        if b[logs::EVENT_GONE] == 0 {
+            return None;
+        }
+        Some(logs::event_decode(
+            &b,
+            self.events.ago(&b, self.clock()),
+        ))
     }
     fn event_seq(&self, i: u16) -> Option<u32> {
         self.events.seq(i)
     }
     fn event_head(&self, i: u16) -> Option<ferrite_app::data::EventHead> {
-        let b = self.events.head(&self.f, i)?;
+        let b = self.events.read(&self.f, i)?;
+        if b[logs::EVENT_GONE] == 0 {
+            return None;
+        }
         let src = ferrite_app::data::Src::ALL
             [(b[11] as usize).min(ferrite_app::data::Src::ALL.len() - 1)];
         Some(ferrite_app::data::EventHead {
@@ -3469,6 +3515,135 @@ fn zone_name(b: &mut Buf<16>, z: ZoneId) {
 mod tests {
     use super::*;
     use crate::sim::SimFlash;
+
+
+    #[test]
+    fn vdp_pocsag_clear_source_keeps_aprs() {
+        let s = Store::mount(SimFlash::new(), NoData);
+
+        let mut e = Event {
+            src: Src::Pocsag,
+            ago_s: 0,
+            freq: 43_998_750,
+            slot: 2,
+            unread: true,
+            id: 12345,
+            x: 0,
+            y: 0,
+            pos: None,
+            part: 0,
+            name: Default::default(),
+            text: Default::default(),
+        };
+
+        assert!(s.log(&e));
+
+        e.src = Src::Aprs;
+        e.id = 67890;
+        assert!(s.log(&e));
+
+        assert!(s.run(Job::Op(Op::ClearSrc(Src::Pocsag))));
+
+        assert_eq!(s.event(0).unwrap().src, Src::Aprs);
+        assert!(s.event(1).is_none());
+
+        let image = s.nor().image();
+        let restored = Store::mount(
+            SimFlash::from_image(&image),
+            NoData,
+        );
+
+        assert_eq!(restored.event(0).unwrap().src, Src::Aprs);
+        assert!(restored.event(1).is_none());
+    }
+
+    #[test]
+    fn vdp_pocsag_auto_delete_keeps_recent() {
+        let s = Store::mount(SimFlash::new(), NoData);
+
+        let mut e = Event {
+            src: Src::Pocsag,
+            ago_s: 600,
+            freq: 43_998_750,
+            slot: 2,
+            unread: true,
+            id: 111,
+            x: 0,
+            y: 0,
+            pos: None,
+            part: 0,
+            name: Default::default(),
+            text: Default::default(),
+        };
+
+        assert!(s.log(&e));
+
+        e.ago_s = 30;
+        e.id = 222;
+        assert!(s.log(&e));
+
+        e.src = Src::Aprs;
+        e.ago_s = 900;
+        e.id = 333;
+        assert!(s.log(&e));
+
+        assert!(s.run(Job::Op(
+            Op::ClearSrcOlder(Src::Pocsag, 300)
+        )));
+
+        assert_eq!(s.event(0).unwrap().src, Src::Aprs);
+        assert_eq!(s.event(1).unwrap().id, 222);
+        assert!(s.event(2).is_none());
+
+        let image = s.nor().image();
+        let restored = Store::mount(
+            SimFlash::from_image(&image),
+            NoData,
+        );
+
+        assert_eq!(restored.event(0).unwrap().src, Src::Aprs);
+        assert_eq!(restored.event(1).unwrap().id, 222);
+        assert!(restored.event(2).is_none());
+    }
+
+
+
+
+    #[test]
+    fn vdp_pocsag_delete_survives_remount() {
+        let s = Store::mount(SimFlash::new(), NoData);
+
+        let e = Event {
+            src: Src::Pocsag,
+            ago_s: 0,
+            freq: 43_998_750,
+            slot: 2,
+            unread: true,
+            id: 12345,
+            x: 0,
+            y: 0,
+            pos: None,
+            part: 0,
+            name: Default::default(),
+            text: Default::default(),
+        };
+
+        assert!(s.log(&e));
+        let seq = s.event_seq(0).expect("event sequence");
+
+        assert!(s.run(Job::Op(Op::DeleteEvent(seq))));
+        assert!(s.event(0).is_none());
+        assert!(s.event_head(0).is_none());
+
+        let image = s.nor().image();
+        let restored = Store::mount(
+            SimFlash::from_image(&image),
+            NoData,
+        );
+
+        assert!(restored.event(0).is_none());
+        assert!(restored.event_head(0).is_none());
+    }
 
     type Store = FlashStore<SimFlash, NoData>;
 

@@ -436,6 +436,95 @@ mod tests {
             .is_some_and(|e| e.text.as_bytes() == b"(tone only)"));
     }
 
+
+    #[test]
+    fn vdp_auto_delete_tick_updates_counters() {
+        let mut app = App::new(
+            crate::tests::set(),
+            crate::tests::alert(),
+        );
+
+        let store = crate::sample::Sample::new();
+
+        app.set.page_ttl = 2; // 5 minutes
+        app.pages_unread = 10;
+        app.log_unread = 10;
+        app.pages_boot = 10;
+
+        // Initialisation : aucune suppression.
+        app.page_sweep_tick(60_000, &store);
+        assert_eq!(app.page_sweep, 1);
+
+        // Minute suivante : traitement.
+        app.page_sweep_tick(120_000, &store);
+        assert_eq!(app.page_sweep, 2);
+
+        // Les compteurs ne doivent jamais depasser leur valeur initiale.
+        assert!(app.pages_unread <= 10);
+        assert!(app.log_unread <= 10);
+        assert!(app.pages_boot <= 10);
+    }
+
+
+    #[test]
+    fn vdp_auto_delete_exact_counters() {
+        use crate::data::{Data, Src, AGO_UNKNOWN};
+
+        let mut app = App::new(
+            crate::tests::set(),
+            crate::tests::alert(),
+        );
+
+        let store = crate::sample::Sample::new();
+
+        app.set.page_ttl = 2;
+        let secs = 300;
+
+        let mut old = 0u16;
+        let mut unread = 0u8;
+
+        for i in 0..store.events() {
+            if let Some(e) = store.event(i) {
+                if e.src == Src::Pocsag
+                    && e.ago_s != AGO_UNKNOWN
+                    && e.ago_s >= secs
+                {
+                    old += 1;
+                    unread = unread.saturating_add(e.unread as u8);
+                }
+            }
+        }
+
+        assert!(old > 0, "No expired POCSAG fixture");
+
+        app.pages_unread = 100;
+        app.log_unread = 100;
+        app.pages_boot = 100;
+
+        app.page_sweep_tick(60_000, &store);
+
+        assert_eq!(app.pages_unread, 100);
+        assert_eq!(app.log_unread, 100);
+        assert_eq!(app.pages_boot, 100);
+
+        app.page_sweep_tick(120_000, &store);
+
+        assert_eq!(app.pages_unread, 100 - unread);
+        assert_eq!(app.log_unread, 100 - unread);
+        assert_eq!(app.pages_boot, 100 - old);
+
+        for i in 0..store.events() {
+            if let Some(e) = store.event(i) {
+                assert!(
+                    e.src != Src::Pocsag
+                        || e.ago_s == AGO_UNKNOWN
+                        || e.ago_s < secs,
+                    "Expired POCSAG page remains"
+                );
+            }
+        }
+    }
+
     /// DEC-4.2: tone-only pages, and pages without a letter or digit, are dropped (no toast, no record, counted as
     /// hidden), except for the capcode the filter names; any page with a letter or digit stays.
     #[test]

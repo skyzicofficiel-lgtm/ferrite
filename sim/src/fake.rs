@@ -1069,6 +1069,7 @@ impl FakeRadio {
                 .fold(0, |m, i| m | 1 << i),
             first: watch::aprs_first(),
             swap: 0,
+            keep_first: false,
         };
         let out = self.watcher.tick(now, &cfg, sq, self.live.tx.keyed);
         // BCR-24: the broadcast plays while no slot is heard, and 2 s after one goes quiet; a muted broadcast slot
