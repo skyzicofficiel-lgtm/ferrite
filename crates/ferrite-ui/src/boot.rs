@@ -241,8 +241,8 @@ fn anim(lcd: &mut dyn Panel, t: u32) {
     }
     // The wordmark in 90 ms from the flash, as the still screen places it (text4_aligned, centred on its ink).
     let s = NAME;
-    let w = text4_width(s, &UI_15B);
-    let (l, r) = text4_ink(s, &UI_15B).unwrap_or((0, w));
+    let w = text4_width(s, &WORD_40);
+    let (l, r) = text4_ink(s, &WORD_40).unwrap_or((0, w));
     let x = 120 - (l + r) / 2;
     let core = (
         x + l + NAME_IN,
@@ -265,7 +265,7 @@ fn anim(lcd: &mut dyn Panel, t: u32) {
         core,
         reach: NAME_REACH,
     };
-    bootanim::name(lcd, s, &UI_15B, x, 188, area, &name);
+    bootanim::name(lcd, s, &WORD_40, x, 188, area, &name);
 }
 
 /// The still logo (the animation's last frame: the ring and the windings at full), when the logo part is there
@@ -314,7 +314,7 @@ fn paint_at(lcd: &mut impl Panel, b: &BootInfo, full: bool, t: Option<u32>) {
             anim(lcd, t);
         } else {
             still_logo(lcd);
-            lcd.text4_aligned(120, 188, Align::Center, NAME, &UI_15B, TEXT, BG);
+            lcd.text4_aligned(120, 188, Align::Center, NAME, &WORD_40, TEXT, BG);
         }
         lcd.text4_aligned(
             120,
