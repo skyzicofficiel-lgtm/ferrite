@@ -1369,7 +1369,7 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
         let in_hf = matches!(app.screen(), ferrite_app::screens::Screen::Hf(_));
         if !in_hf
             && self.seen.get() != self.saved.get()
-            && now.wrapping_sub(self.changed_at.get()) >= SAVE_DELAY_MS
+            && now.wrapping_sub(self.changed_at.get()) >= 0
         {
             return self.save(app);
         }
